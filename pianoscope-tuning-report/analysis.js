@@ -19,7 +19,7 @@ const GRAND_HINT = /\b(grand|GL-?\d|GM-?\d|GX-?\d|GS-?\d|KG-?\d|RX-?\d|GE-?\d|SK
 const UPRIGHT_HINT = /\b(upright|console|spinet|studio|K-?\d+E?|\d{3}[NM]|ST-?1|CE-?\d|U[1-3]|UP-?\d|SU-?\d|CN\d+|Acrosonic|1520)\w*\b/i;
 
 const midi = (n) => { const m = /^([A-G][#b]?)(-?\d)$/.exec(n || ''); if (!m) return null; const nm = FLATS[m[1]] || m[1]; return 12 * (+m[2] + 1) + NAMES.indexOf(nm); };
-const BASS_TOP = midi('C#3'), MID_TOP = midi('A5');
+const BASS_TOP = midi('C#3'), MID_TOP = midi('G5');
 const section = (n) => { const k = midi(n); return k <= BASS_TOP ? 'Bass' : k <= MID_TOP ? 'Middle' : 'Treble'; };
 const iso = (s) => new Date(APPLE + s * 1000).toISOString();
 // Python's round() goes to the even neighbor on an exact .5; match it so both sites show the same numbers.

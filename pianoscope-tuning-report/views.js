@@ -202,7 +202,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
       }
     }
     if (R.spectrum.length) tone(R, M, names);
-    root.append(el('p', 'note', 'From ' + D.file + '. Bass is A0–C#3, middle D3–A5, treble A#5–C8.' + (opts.credit ? ' ' + opts.credit : '')));
+    root.append(el('p', 'note', 'From ' + D.file + '. Bass is A0–C#3, middle D3–G5, treble G#5–C8.' + (opts.credit ? ' ' + opts.credit : '')));
   }
   // ---- PDF / image of the whole page, always in the light theme at a fixed 960px width so every copy looks the same
   function exportBar(R) {
@@ -270,6 +270,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
     const byNote = Object.fromEntries(P.map((p) => [p.note, p]));
     let sel = P.filter((p) => p.used >= 4).sort((a, b) => b.fit - a.fit)[0] || P[0];
     const fmax = Math.max(3, d3.max(P, (p) => p.fit));
+    const pick = (p) => { sel = p; PS.redraw(fitChart); PS.redraw(detail); };
     const fitChart = chart(c2, 170, 'Overtone fit error per note', {t: 22}, (g, w, h) => {
       const x = d3.scaleBand().domain(names).range([0, w]).padding(0.2), y = d3.scaleLinear().domain([0, fmax]).nice().range([h, 0]);
       PS.gridY(g, y, w, (v) => v + '¢', 4); PS.keyAxis(g, x, names, h);
@@ -277,7 +278,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
         .attr('y', (p) => y(p.fit)).attr('height', (p) => Math.max(1, h - y(p.fit))).attr('rx', Math.min(2, x.bandwidth() / 3))
         .style('fill', (p) => (p.note === sel.note ? 'var(--ink)' : p.fit > 3 ? 'var(--bad)' : 'var(--acc)'));
       PS.hover(g.append('g').selectAll('rect').data(P.filter((p) => names.includes(p.note))).join('rect').attr('x', (p) => x(p.note) - x.step() * x.padding() / 2).attr('width', x.step()).attr('y', 0).attr('height', h)
-        .style('fill', 'transparent').style('cursor', 'pointer').on('click', (ev, p) => { sel = p; PS.redraw(fitChart); PS.redraw(detail); }), (p) => `<b>${p.note}</b> off the curve by ${f(p.fit, 2)}¢ RMS<br><span class="m">${p.used} partials compared · tap for detail</span>`);
+        .style('fill', 'transparent').style('cursor', 'pointer').on('click', (ev, p) => pick(p)), (p) => `<b>${p.note}</b> off the curve by ${f(p.fit, 2)}¢ RMS<br><span class="m">${p.used} partials compared · tap for detail</span>`, pick);
     });
     const head = el('p', 'note'); c2.append(head);
     c2.append(legend([['Predicted from B', 'var(--ink)', 'line'], ['Measured', 'var(--acc)'], ['Above partial 12 (not compared)', 'var(--faint)']]));
@@ -442,7 +443,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
       });
     }
     {
-      const c = card(root, 'Tone brightness', 'Average overtone number in the middle section (D3–A5), weighted by strength: higher is brighter. From one reading per note through the phone mic, so treat small differences loosely.');
+      const c = card(root, 'Tone brightness', 'Average overtone number in the middle section (D3–G5), weighted by strength: higher is brighter. From one reading per note through the phone mic, so treat small differences loosely.');
       const pts = rows.filter((r) => has(r.bright_mid)).sort((a, b) => b.bright_mid - a.bright_mid);
       const list = (xs, label) => { const d = el('div'); d.append(el('div', 'card-title', label)); d.querySelector('.card-title').style.cssText = 'font-size:14px;margin:6px 0';
         const tb = el('table', 'ps'); const body = el('tbody');
@@ -460,7 +461,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
     root.append(el('div', 'ps-h', 'Every tuning'));
     allTable(rows);
     const m = el('section', 'card method');
-    m.innerHTML = `<b>How these are worked out.</b> <b>Active time</b> adds up measuring, any pitch raise, and the fine-tuning pass, leaving out every break of more than ${BREAK} minutes with no readings. A note tuned right after a break counts at that tuning’s median time per note. <b>Seconds per note</b> is the time between one note’s final reading and the next, during the fine pass. <b>Accuracy</b> only uses notes re-measured during the tuning itself, and leaves out any note whose last reading is 20¢ or more from target: that is almost always Pianoscope catching a stray note or overtone after you finished (those still show, outlined, on the tuning page). Bass is A0–C#3, middle D3–A5, treble A#5–C8. Piano type is guessed from the name when it can be, and you can set it on each tuning page.`;
+    m.innerHTML = `<b>How these are worked out.</b> <b>Active time</b> adds up measuring, any pitch raise, and the fine-tuning pass, leaving out every break of more than ${BREAK} minutes with no readings. A note tuned right after a break counts at that tuning’s median time per note. <b>Seconds per note</b> is the time between one note’s final reading and the next, during the fine pass. <b>Accuracy</b> only uses notes re-measured during the tuning itself, and leaves out any note whose last reading is 20¢ or more from target: that is almost always Pianoscope catching a stray note or overtone after you finished (those still show, outlined, on the tuning page). Bass is A0–C#3, middle D3–G5, treble G#5–C8. Piano type is guessed from the name when it can be, and you can set it on each tuning page.`;
     root.append(m);
   }
   

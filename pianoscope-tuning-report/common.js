@@ -23,6 +23,8 @@ const css = `
 .legend .sw { display:inline-block; width:10px; height:10px; border-radius:50%; }
 .legend .sw.line { width:16px; height:2px; border-radius:0; }
 .legend .sw.sq { border-radius:2px; }
+.ps-chart { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.ps-chart svg { touch-action:pan-y; }
 .ps-tip { position:fixed; z-index:50; pointer-events:none; background:var(--surface); color:var(--ink); border:1px solid var(--line-2);
   border-radius:10px; box-shadow:var(--shadow); padding:8px 10px; font-size:13px; line-height:1.4; max-width:280px; opacity:0; transition:opacity .08s; }
 .ps-tip b { font-weight:650; } .ps-tip .m { color:var(--mute); }
@@ -65,7 +67,7 @@ const NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const APPLE = Date.UTC(2001, 0, 1);
 const PS = window.PS = {};
 PS.midi = (n) => { const m = /^([A-G]#?)(-?\d)$/.exec(n || ''); return m ? 12 * (+m[2] + 1) + NAMES.indexOf(m[1]) : null; };
-PS.section = (n) => { const k = PS.midi(n); return k <= PS.midi('C#3') ? 'Bass' : k <= PS.midi('A5') ? 'Middle' : 'Treble'; };
+PS.section = (n) => { const k = PS.midi(n); return k <= PS.midi('C#3') ? 'Bass' : k <= PS.midi('G5') ? 'Middle' : 'Treble'; };
 PS.SEC = ['Bass', 'Middle', 'Treble'];
 PS.secColor = {Bass: 'var(--s-bass)', Middle: 'var(--s-mid)', Treble: 'var(--s-treble)'};
 PS.when = (s) => new Date(APPLE + s * 1000);
@@ -99,16 +101,73 @@ PS.legend = (items) => {
 
 // tooltip
 const tip = PS.el('div', 'ps-tip'); tip.setAttribute('role', 'status'); document.addEventListener('DOMContentLoaded', () => document.body.append(tip));
-PS.tipShow = (ev, html) => {
+PS.tipShow = (ev, html, touch) => {
   tip.innerHTML = html; tip.style.opacity = 1;
   const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
-  let x = ev.clientX + pad, y = ev.clientY + pad;
-  if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
-  if (y + h > innerHeight - 8) y = ev.clientY - h - pad;
+  let x, y;
+  if (touch) {
+    // above the finger, centred on it, so the finger never covers it; beside the finger only when there's no room above
+    x = Math.min(Math.max(8, ev.clientX - w / 2), innerWidth - w - 8);
+    y = ev.clientY - h - 56;
+    if (y < 8) { y = 8; x = ev.clientX + 40 + w <= innerWidth - 8 ? ev.clientX + 40 : Math.max(8, ev.clientX - w - 40); }
+  } else {
+    x = ev.clientX + pad; y = ev.clientY + pad;
+    if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
+    if (y + h > innerHeight - 8) y = ev.clientY - h - pad;
+  }
   tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
 };
 PS.tipHide = () => { tip.style.opacity = 0; };
-PS.hover = (sel, html) => sel.on('pointerenter pointermove', (ev, d) => PS.tipShow(ev, html(d))).on('pointerleave', PS.tipHide);
+// Mouse: show while hovering. Touch/pen: touching a chart shows the nearest mark; sliding sideways moves through the
+// marks (up/down still scrolls the page). The info stays after lifting until the next touch anywhere, or a scroll.
+// pick(d), if given, also runs when a slide is released on that mark (a plain tap still goes to the mark's own click).
+let tipPinned = false, scrub = null;
+PS.hover = (sel, html, pick) => sel.each(function (d) { this.__tip = () => html(d); this.__pick = pick ? () => pick(d) : null; this.classList.add('ps-tipt'); })
+  .on('pointerenter.tip pointermove.tip', (ev, d) => { if (ev.pointerType === 'mouse') PS.tipShow(ev, html(d)); })
+  .on('pointerleave.tip', (ev) => { if (ev.pointerType === 'mouse') PS.tipHide(); });
+const nearest = (marks, x, y) => {
+  let best = null, bd = Infinity;
+  for (const m of marks) {
+    const r = m.r, dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
+    const dist = dx + dy * 0.25 + (dx === 0 && dy === 0 ? -1e6 + r.width * r.height * 1e-3 : 0);   // inside wins, smallest first
+    if (dist < bd) { bd = dist; best = m.el; }
+  }
+  return bd <= 40 ? best : null;
+};
+const scrubTo = (ev) => {
+  const el = nearest(scrub.marks, ev.clientX, ev.clientY);
+  scrub.el = el;
+  if (el) { PS.tipShow(ev, el.__tip(), true); tipPinned = true; } else PS.tipHide();
+};
+document.addEventListener('pointerdown', (ev) => {
+  eatClick = false;
+  if (ev.pointerType === 'mouse') return;
+  if (tipPinned) { tipPinned = false; PS.tipHide(); }
+  const svg = ev.target.closest && ev.target.closest('.ps-chart svg');
+  if (!svg) return;
+  const marks = [...svg.querySelectorAll('.ps-tipt')].map((el) => ({el, r: el.getBoundingClientRect()})).filter((m) => m.r.width || m.r.height);
+  if (!marks.length) return;
+  scrub = {marks, x0: ev.clientX, y0: ev.clientY, x1: ev.clientX, y1: ev.clientY, moved: false};
+  scrubTo(ev);
+}, true);
+document.addEventListener('pointermove', (ev) => {
+  if (!scrub || ev.pointerType === 'mouse') return;
+  if (Math.abs(ev.clientX - scrub.x0) > 8) scrub.moved = true;
+  scrub.x1 = ev.clientX; scrub.y1 = ev.clientY;
+  scrubTo(ev);
+}, true);
+let eatClick = false;
+document.addEventListener('pointerup', () => {
+  const s = scrub; scrub = null;
+  if (!s) return;
+  const picked = s.el && s.el.__pick && (s.moved || s.el.contains(document.elementFromPoint(s.x1, s.y1)));
+  if (picked) s.el.__pick();
+  eatClick = s.moved || !!picked;   // the click that follows a slide (or a pick already done) shouldn't act again
+}, true);
+document.addEventListener('pointercancel', () => { scrub = null; tipPinned = false; PS.tipHide(); }, true);
+// after a slide, don't let the lift count as a tap on whatever mark it ended on (e.g. a dot that opens a tuning)
+document.addEventListener('click', (ev) => { if (eatClick) { eatClick = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
+addEventListener('scroll', () => { if (tipPinned && !scrub) { tipPinned = false; PS.tipHide(); } }, {passive: true, capture: true});
 
 // chart frame: a responsive svg sized to its container; draw(g, w, h) is redrawn on resize.
 const charts = [];
@@ -137,7 +196,7 @@ PS.axisX = (g, x, h, ax) => {
 // keyboard x axis: band per note, C labels, section names on top, dashed section breaks
 PS.keyAxis = (g, x, names, h) => {
   PS.axisX(g, x, h, d3.axisBottom(x).tickValues(names.filter((n) => /^C\d$/.test(n))));
-  ['D3', 'A#5'].forEach((n) => { if (!names.includes(n)) return; const xv = x(n) - x.step() * x.padding() / 2;
+  ['D3', 'G#5'].forEach((n) => { if (!names.includes(n)) return; const xv = x(n) - x.step() * x.padding() / 2;
     g.append('line').attr('x1', xv).attr('x2', xv).attr('y1', 0).attr('y2', h).style('stroke', 'var(--line-2)').style('stroke-dasharray', '3 3'); });
   PS.SEC.forEach((s) => { const i = names.filter((n) => PS.section(n) === s); if (!i.length) return;
     g.append('text').attr('x', (x(i[0]) + x(i[i.length - 1]) + x.bandwidth()) / 2).attr('y', -6).attr('text-anchor', 'middle').text(s); });
