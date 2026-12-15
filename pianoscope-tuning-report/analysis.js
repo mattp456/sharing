@@ -3,6 +3,7 @@
 // (pianoscope_views.js) draws both. Keep the two in step: test/pianoscope_parity.mjs compares them on real files.
 (function (root) {
 'use strict';
+const MISREAD = 20; // cents: final reading this far from target = mis-read, charted but not averaged
 const BREAK = 300, SESSION_SPLIT = 6 * 3600, PARTIALS_SHOWN = 24, FIT_PARTIALS = 12;
 const APPLE = Date.UTC(2001, 0, 1);
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -103,14 +104,16 @@ function analyze(d) {
     const f = finalByNote[n], fin = f ? cents(f.frequency, n) : null;
     notes.push({note: n, section: section(n), start: r1(start), target: r1(target), final: r1(fin), off: fin !== null ? r1(fin - target) : null});
   }
+  notes.forEach((r) => { r.misread = r.off !== null && Math.abs(r.off) >= MISREAD; });
 
   // accuracy
   const accOf = (rows) => {
-    const off = rows.filter((r) => r.off !== null).map((r) => r.off);
-    if (!off.length) return {measured: 0, skipped: rows.length};
-    const worst = rows.filter((r) => r.off !== null).reduce((a, r) => (Math.abs(r.off) > Math.abs(a.off) ? r : a));
+    const bad = rows.filter((r) => r.misread).map((r) => r.note);
+    const ok = rows.filter((r) => r.off !== null && !r.misread), off = ok.map((r) => r.off);
+    if (!off.length) return {measured: 0, skipped: rows.length - bad.length, misread: bad.length, misread_notes: bad};
+    const worst = ok.reduce((a, r) => (Math.abs(r.off) > Math.abs(a.off) ? r : a));
     const w1 = off.filter((v) => Math.abs(v) <= 1).length, w2 = off.filter((v) => Math.abs(v) <= 2).length;
-    return {measured: off.length, skipped: rows.length - off.length, w1, w2, p1: rint(100 * w1 / off.length), p2: rint(100 * w2 / off.length),
+    return {measured: off.length, skipped: rows.length - off.length - bad.length, misread: bad.length, misread_notes: bad, w1, w2, p1: rint(100 * w1 / off.length), p2: rint(100 * w2 / off.length),
       mean_abs: r2(sum(off.map(Math.abs)) / off.length), rms: r2(Math.sqrt(sum(off.map((v) => v * v)) / off.length)),
       lean: r2(sum(off) / off.length), max: r1(Math.abs(worst.off)), max_note: worst.note};
   };
@@ -268,5 +271,5 @@ function medians(rows) {
   return out;
 }
 
-root.PSA = {analyze, summary, medians, pianoInfo, midi, section, BREAK, CMP_KEYS};
+root.PSA = {analyze, summary, medians, pianoInfo, midi, section, BREAK, MISREAD, CMP_KEYS};
 })(typeof window !== 'undefined' ? window : globalThis);

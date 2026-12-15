@@ -71,9 +71,10 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
         const cx = (n) => x(n.note) + x.bandwidth() / 2, rad = Math.max(2, Math.min(4, x.bandwidth() / 2));
         g.append('path').datum(R.notes).attr('d', d3.line().x(cx).y((n) => y(n.target))).style('fill', 'none').style('stroke', 'var(--ink)').style('stroke-width', 2);
         g.append('g').selectAll('circle').data(R.notes.filter((n) => has(n.start))).join('circle').attr('cx', cx).attr('cy', (n) => y(n.start)).attr('r', rad).style('fill', 'var(--faint)');
-        g.append('g').selectAll('circle').data(R.notes.filter((n) => has(n.final))).join('circle').attr('cx', cx).attr('cy', (n) => y(n.final)).attr('r', rad).style('fill', 'var(--acc)');
+        g.append('g').selectAll('circle').data(R.notes.filter((n) => has(n.final))).join('circle').attr('cx', cx).attr('cy', (n) => y(n.final)).attr('r', rad)
+          .style('fill', (n) => (n.misread ? 'var(--surface)' : 'var(--acc)')).style('stroke', (n) => (n.misread ? 'var(--bad)' : 'none')).style('stroke-width', 1.5);
         PS.hover(g.append('g').selectAll('rect').data(R.notes).join('rect').attr('x', (n) => x(n.note) - x.step() * x.padding() / 2).attr('width', x.step()).attr('y', 0).attr('height', h).style('fill', 'transparent'),
-          (n) => `<b>${n.note}</b> <span class="m">${n.section}</span><br>Target ${sgn(n.target)}¢` + (has(n.start) ? `<br>Started ${sgn(n.start)}¢` : '') + (has(n.final) ? `<br>Left at ${sgn(n.final)}¢ (${sgn(n.off)}¢ off)` : '<br><span class="m">No reading after tuning</span>'));
+          (n) => `<b>${n.note}</b> <span class="m">${n.section}</span><br>Target ${sgn(n.target)}¢` + (has(n.start) ? `<br>Started ${sgn(n.start)}¢` : '') + (has(n.final) ? `<br>Left at ${sgn(n.final)}¢ (${sgn(n.off)}¢ off)` : '<br><span class="m">No reading after tuning</span>') + (n.misread ? '<br><span class="m">Likely a mis-read · left out of averages</span>' : ''));
       });
     }
     if (A.measured) {
@@ -87,12 +88,15 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
         g.append('line').attr('x1', 0).attr('x2', w).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--line-2)');
         const bars = g.append('g').selectAll('rect').data(R.notes.filter((n) => has(n.off))).join('rect').attr('x', (n) => x(n.note)).attr('width', Math.max(1, x.bandwidth()))
           .attr('y', (n) => y(Math.max(0, n.off))).attr('height', (n) => Math.max(1, Math.abs(y(n.off) - y(0)))).attr('rx', Math.min(2, x.bandwidth() / 3))
-          .style('fill', (n) => (Math.abs(n.off) > 2 ? 'var(--bad)' : 'var(--acc)'));
+          .style('fill', (n) => (n.misread ? 'none' : Math.abs(n.off) > 2 ? 'var(--bad)' : 'var(--acc)'))
+          .style('stroke', (n) => (n.misread ? 'var(--bad)' : 'none')).style('stroke-dasharray', '3 2').style('stroke-width', 1.5);
         PS.hover(g.append('g').selectAll('rect').data(R.notes.filter((n) => has(n.off))).join('rect').attr('x', (n) => x(n.note) - x.step() * x.padding() / 2).attr('width', x.step()).attr('y', 0).attr('height', h).style('fill', 'transparent'),
-          (n) => `<b>${n.note}</b> ${sgn(n.off)}¢ from target`);
+          (n) => `<b>${n.note}</b> ${sgn(n.off)}¢ from target` + (n.misread ? '<br><span class="m">Likely a mis-read · left out of averages</span>' : ''));
       });
       const miss = R.notes.filter((n) => !has(n.off)).map((n) => n.note);
       if (miss.length) c.append(el('p', 'note', 'No reading after tuning for ' + miss.join(', ') + ', so they are left out of every accuracy number.'));
+      const bad = R.notes.filter((n) => n.misread);
+      if (bad.length) c.append(el('p', 'note', 'Outlined bars: ' + bad.map((n) => `${n.note} (${sgn(n.off)}¢)`).join(', ') + ` ${bad.length > 1 ? 'are' : 'is'} ${(window.PSA && PSA.MISREAD) || 20}¢ or more from target, which usually means Pianoscope caught a stray note or overtone after you finished. Still shown here, but left out of every accuracy number.`));
       const tb = el('table', 'ps'); tb.innerHTML = '<thead><tr><th>Section</th><th class="num">Notes</th><th class="num">Avg miss</th><th class="num">Within 1¢</th><th class="num">Within 2¢</th><th class="num">Lean</th><th class="num">Largest</th></tr></thead>';
       const tbody = el('tbody');
       PS.SEC.concat(['All']).forEach((s) => { const a = s === 'All' ? A : R.acc_sec[s]; if (!a || !a.measured) return;
@@ -456,7 +460,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
     root.append(el('div', 'ps-h', 'Every tuning'));
     allTable(rows);
     const m = el('section', 'card method');
-    m.innerHTML = `<b>How these are worked out.</b> <b>Active time</b> adds up measuring, any pitch raise, and the fine-tuning pass, leaving out every break of more than ${BREAK} minutes with no readings. A note tuned right after a break counts at that tuning’s median time per note. <b>Seconds per note</b> is the time between one note’s final reading and the next, during the fine pass. <b>Accuracy</b> only uses notes re-measured during the tuning itself. Bass is A0–C#3, middle D3–A5, treble A#5–C8. Piano type is guessed from the name when it can be, and you can set it on each tuning page.`;
+    m.innerHTML = `<b>How these are worked out.</b> <b>Active time</b> adds up measuring, any pitch raise, and the fine-tuning pass, leaving out every break of more than ${BREAK} minutes with no readings. A note tuned right after a break counts at that tuning’s median time per note. <b>Seconds per note</b> is the time between one note’s final reading and the next, during the fine pass. <b>Accuracy</b> only uses notes re-measured during the tuning itself, and leaves out any note whose last reading is 20¢ or more from target: that is almost always Pianoscope catching a stray note or overtone after you finished (those still show, outlined, on the tuning page). Bass is A0–C#3, middle D3–A5, treble A#5–C8. Piano type is guessed from the name when it can be, and you can set it on each tuning page.`;
     root.append(m);
   }
   
