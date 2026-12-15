@@ -1,0 +1,37 @@
+Pianoscope Tuning Report
+Copyright (c) 2026 Ponio Piano Service. All rights reserved except as granted below.
+
+FREE TO USE, NOT FOR SALE
+
+You may, free of charge:
+  - use this software, including in your own piano service business (for example,
+    to review your own tunings or to give a client a report on their own piano);
+  - copy it and host your own copy;
+  - change it for your own use; and
+  - share it or your changed version with others, as long as you share it free of
+    charge and under this same license.
+
+You may not:
+  - sell this software or any changed version of it;
+  - charge anyone for access to it, or offer it as part of a paid product, app,
+    subscription or service; or
+  - otherwise make money from the software itself.
+
+Charging clients for your own piano service work is fine, even if you use this
+software while doing it. What is not allowed is charging for the software.
+
+Every copy, changed or not, must keep this license and the copyright notice above.
+You may remove or change the credit line shown on the page and on exported reports.
+
+For any use not covered here, ask first: Ponio Piano Service, poniopianoservice.com.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Third-party parts included in this folder keep their own licenses: D3 (ISC),
+html2canvas (MIT), jsPDF (MIT) and the DM Sans font (SIL Open Font License,
+see fonts/OFL.txt).
