@@ -200,13 +200,36 @@ function tuning(key) {
     kind_median: same.length > 2 ? PSA.medians(same) : null, kind_n: same.length, break_minutes: PSA.BREAK / 60};
   const g = PS.pianoOf(rows, t.S);
   const pn = g && {n: g.rows.length, idx: g.rows.indexOf(t.S) + 1, href: '#/p/' + encodeURIComponent(g.key)};
-  PSV.tuning(root, D, {credit: CREDIT, piano: pn, onKind: async (k, kind) => {
+  PSV.tuning(root, D, {credit: CREDIT, piano: pn, clientReport: reportDialog, onKind: async (k, kind) => {
     const kinds = Object.assign({}, T.kinds); if (kind) kinds[k] = kind; else delete kinds[k];
     await setMeta('kinds', kinds); await load(); route();
   }});
   const rm = el('button', 'btn', 'Remove this tuning'); rm.type = 'button'; rm.setAttribute('data-html2canvas-ignore', '');
   rm.onclick = async () => { if (!confirm('Remove this tuning from this browser?')) return; await delFile(key); await load(); location.hash = '#/'; };
   const w = el('div', 'export'); w.setAttribute('data-html2canvas-ignore', ''); w.append(rm); root.append(w);
+}
+// ---------- client report: the technician's own name/contact lines (optional, kept in this browser), then a PDF
+async function reportDialog(R) {
+  const hd = Object.assign({name: '', lines: []}, (await getMeta('report-header')) || {});
+  const back = el('div', 'dlg-back'), box = el('div', 'card dlg');
+  box.append(el('h2', '', 'Client report'),
+    el('p', 'note', 'A one-page PDF for your client: how close the tuning finished and, when Pianoscope saved the starting pitches, how far out it was when you arrived. Add your business details for the top of the page if you like. They are saved in this browser only.'));
+  const name = el('input', 'input'); name.placeholder = 'Business name (optional)'; name.value = hd.name;
+  const lines = el('textarea', 'input'); lines.rows = 4; lines.placeholder = 'Address, phone, email or website (optional, one per line)'; lines.value = hd.lines.join('\n');
+  const row = el('div', 'dlg-btns'), go = el('button', 'btn primary', 'Make PDF'), no = el('button', 'btn', 'Cancel');
+  go.type = no.type = 'button'; row.append(no, go);
+  box.append(name, lines, row); back.append(box); document.body.append(back); name.focus();
+  const close = () => back.remove();
+  no.onclick = close; back.onclick = (e) => { if (e.target === back) close(); };
+  go.onclick = async () => {
+    const h = {name: name.value.trim(), lines: lines.value.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 5)};
+    try { await setMeta('report-header', h); } catch (e) { /* private window: still make the PDF */ }
+    const d = new Date(R.date), ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const file = (PSReport.pianoName(R) + ' Piano Report ' + ymd + '.pdf').replace(/[\\/:*?"<>|]+/g, '-');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(PSReport.build(R, h).output('blob')); a.download = file;
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    close();
+  };
 }
 function route() {
   const h = location.hash.replace(/^#/, '') || '/';

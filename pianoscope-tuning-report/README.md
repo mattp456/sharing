@@ -4,7 +4,8 @@ A free web page for piano technicians who tune with the Pianoscope app. It reads
 Pianoscope saves after each tuning and turns them into statistics. Add your files and it shows how long your
 tunings really take with breaks left out, how many seconds you spend per note and per section, and how close
 each note finished to Pianoscope's target. You can compare across pianos, makes and months, look into the
-inharmonicity and tone of each piano, and save any single tuning as a PDF or image.
+inharmonicity and tone of each piano, save any single tuning as a PDF or image, and make a one-page
+client report PDF to send with your invoice.
 
 Nothing is uploaded anywhere. It all runs in the browser, and the files stay on your own device
 (saved in the browser's storage so they're still there next time).
@@ -42,6 +43,9 @@ The download is for technicians who want their own copy, to host on their own we
   match the inharmonicity curve
 - Scale facts: wound strings, bass bridge break and treble struts (tunings where you started Pitch Raise)
 - PDF and PNG export
+- Client report (PDF): a one-page summary for the piano's owner, made in the browser. It shows how close the tuning
+  finished and, when Pianoscope saved the starting pitches, how far out the piano was when you arrived, with a
+  before/after chart. You can add your business name and contact lines to the top; they're saved in your browser only.
 
 **For each piano** (tunings with the same serial number)
 - Every visit side by side: time, accuracy, arrival, inharmonicity and stretch
@@ -81,6 +85,7 @@ The credit line in `index.html` (footer) and `app.js` (`CREDIT`, printed on expo
 |---|---|
 | `pianoscope-tuning-report.zip` | Everything below in one download |
 | `index.html`, `app.js` | The page: adding files, the list of tunings, saving in the browser |
+| `report.js` | The client report PDF |
 | `analysis.js` | All the maths: active time, breaks, accuracy, inharmonicity, tone |
 | `views.js`, `common.js` | Charts and tables for the Overview and each tuning |
 | `style.css`, `theme.js` | Look and the light/dark switch |

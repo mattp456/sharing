@@ -6,7 +6,7 @@
 const PSV = window.PSV = {};
 
 // D = {tuning, summary, file, old_copy, all_median, all_n, kind_median, kind_n, break_minutes}
-// opts = {onKind(key, kind), onRaise(notRaise), credit (footer text)}
+// opts = {onKind(key, kind), onRaise(notRaise), clientPdf (Calliope only: viewer URL), clientReport(R) (website: makes the PDF in the browser), credit (footer text)}
 PSV.tuning = function (root, D, opts) {
 const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
   const card = (title, sub) => { const c = el('section', 'card'); c.append(el('div', 'card-title', title)); c.querySelector('.card-title').style.marginBottom = '10px'; if (sub) c.append(el('p', 'psub', sub)); root.append(c); return c; };
@@ -255,6 +255,8 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
     }), mk('Download image (PNG)', '', async () => {
       const cv = await snap(); await new Promise((ok, bad) => cv.toBlob((b) => (b ? (save(b, base + '.png'), ok()) : bad(new Error('no image'))), 'image/png'));
     }));
+    if (opts.clientReport) bar.append(mk('Client report (PDF)', '', () => opts.clientReport(R)));
+    if (opts.clientPdf) { const a = el('a', 'btn', 'Client summary (PDF)'); a.href = opts.clientPdf; bar.append(a); }
     bar.append(err);
     root.append(bar);
   }
