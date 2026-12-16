@@ -7,11 +7,12 @@
 */
 (() => {
 const NOTICE = 5; // cents: roughly where most listeners start to hear a note as out of tune
+// Neutral on the website (any technician may send this); Calliope's own report keeps Matt's first-person wording.
 const DISCLAIMER = [
   'This data is presented as a general overview, not a scientific measurement of the piano’s starting and ending pitch. ' +
-  'The tuning app I use measures through the phone microphone which doesn’t always measure the top and bottom octaves ' +
-  'reliably and this can skew the data. Some readings are automatically left out if they are clearly a measuring error.',
-  'After tuning with the app the piano is always checked by ear and adjusted as needed.'];
+  'The readings come from a tuning app that measures through a phone microphone, which doesn’t always measure the top ' +
+  'and bottom octaves reliably and this can skew the data. Some readings are automatically left out if they are clearly ' +
+  'a measuring error.'];
 const INK = [42, 45, 51], MUTE = [95, 102, 114], RULE = [143, 168, 198], FAINT = [221, 229, 239];
 const BLUE = [42, 120, 214], GREY = [185, 194, 204], GRID = [230, 235, 241];
 const PW = 612, PH = 792, M = 43, CW = PW - 2 * M;
