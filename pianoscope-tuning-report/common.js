@@ -67,9 +67,9 @@ const NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const APPLE = Date.UTC(2001, 0, 1);
 const PS = window.PS = {};
 PS.midi = (n) => { const m = /^([A-G]#?)(-?\d)$/.exec(n || ''); return m ? 12 * (+m[2] + 1) + NAMES.indexOf(m[1]) : null; };
-PS.section = (n) => { const k = PS.midi(n); return k <= PS.midi('C#3') ? 'Bass' : k <= PS.midi('G5') ? 'Middle' : 'Treble'; };
-PS.SEC = ['Bass', 'Middle', 'Treble'];
-PS.secColor = {Bass: 'var(--s-bass)', Middle: 'var(--s-mid)', Treble: 'var(--s-treble)'};
+PS.section = (n) => { const k = PS.midi(n); return k <= PS.midi('C#3') ? 'Low' : k <= PS.midi('G5') ? 'Middle' : 'High'; };
+PS.SEC = ['Low', 'Middle', 'High'];
+PS.secColor = {Low: 'var(--s-bass)', Middle: 'var(--s-mid)', High: 'var(--s-treble)'};
 PS.when = (s) => new Date(APPLE + s * 1000);
 PS.clock = (s) => PS.when(s).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
 PS.day = (iso) => new Date(iso).toLocaleDateString([], {month: 'short', day: 'numeric', year: 'numeric'});
@@ -97,6 +97,32 @@ PS.legend = (items) => {
   const ul = PS.el('ul', 'legend');
   items.forEach(([label, color, kind]) => { const li = PS.el('li'); const s = PS.el('span', 'sw' + (kind ? ' ' + kind : '')); s.style.background = color; li.append(s, document.createTextNode(label)); ul.append(li); });
   return ul;
+};
+
+// pianos: tunings grouped by serial number (any shared serial_keys entry joins two tunings, so a typo in one of the
+// serial field / file name still matches on the other). Returns [{key, rows (oldest first)}]; key = the group's smallest serial.
+PS.pianoGroups = (rows) => {
+  const parent = {}, find = (k) => (parent[k] === k ? k : (parent[k] = find(parent[k])));
+  rows.forEach((r) => (r.serial_keys || []).forEach((k) => { if (!(k in parent)) parent[k] = k; }));
+  rows.forEach((r) => { const ks = r.serial_keys || []; ks.slice(1).forEach((k) => { const a = find(ks[0]), b = find(k); if (a !== b) parent[a < b ? b : a] = a < b ? a : b; }); });
+  const by = new Map();
+  rows.forEach((r) => { const ks = r.serial_keys || []; if (!ks.length) return; const root = find(ks[0]); if (!by.has(root)) by.set(root, []); by.get(root).push(r); });
+  return [...by.entries()].map(([key, rs]) => {
+    const all = rs.flatMap((r) => r.serial_keys); const k = all.sort()[0];
+    return {key: k, rows: rs.slice().sort((a, b) => (a.date < b.date ? -1 : 1))};
+  });
+};
+PS.pianoOf = (rows, row) => PS.pianoGroups(rows).find((g) => g.rows.includes(row)) || null;
+// drift between two visits: where the later visit started minus where the earlier one was left, per note (cents),
+// only for notes with both readings. null unless the later visit has starting pitches (a pitch raise was started).
+PS.drift = (prev, cur) => {
+  const st = cur.starts || {}, off = prev.offs || {};
+  const notes = Object.keys(st).filter((n) => n in off).map((n) => ({note: n, section: PS.section(n), v: st[n] - off[n]}));
+  if (notes.length < 10) return null;
+  const days = (new Date(cur.date) - new Date(prev.date)) / 864e5, mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  const sec = {}; PS.SEC.forEach((s) => { sec[s] = mean(notes.filter((x) => x.section === s).map((x) => x.v)); });
+  const m = mean(notes.map((x) => x.v));
+  return {prev, cur, notes, days, mean: m, mean_abs: mean(notes.map((x) => Math.abs(x.v))), sec, per_month: days > 0 ? m / days * 30.44 : null};
 };
 
 // tooltip

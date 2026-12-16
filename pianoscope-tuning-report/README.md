@@ -19,17 +19,21 @@ The download is for technicians who want their own copy, to host on their own we
 
 **Across all tunings**
 - Total time and active tuning time (gaps over 5 minutes count as breaks and are left out)
-- Seconds per note, and time in the bass, middle and treble
+- Seconds per note, and time in the low, middle and high sections (equal thirds of the keyboard)
 - Accuracy: average miss in cents and how many notes landed close to target, overall and by section
 - Comparisons by grand vs upright, make, note-switching mode and month
 - Inharmonicity growth in the treble and rise in the bass
 - Tone brightness
+- Your lean: where you tend to leave each note, sharp or flat, across all tunings
+- Then vs now: your earliest tunings against your latest
+- How far out pianos were when you arrived, by section and note by note (pitch raises only)
+- Pianos you've tuned more than once (matched by serial number), and drift by time of year
 - A sortable table of every tuning
 
 **For each tuning**
 - Piano name, make, model, serial number and date
 - Final pitch vs target for every note, and which notes missed and by how much
-- Starting pitch (pitch raises only)
+- Starting pitch and how far out each section was when you arrived (pitch raises only)
 - A timeline of when each note was tuned, with breaks marked
 - Time spent on each note
 - Inharmonicity per note, plus Pianoscope's smoothed curve: where the bass and treble lines meet,
@@ -39,10 +43,16 @@ The download is for technicians who want their own copy, to host on their own we
 - Scale facts: wound strings, bass bridge break and treble struts (pitch raises only)
 - PDF and PNG export
 
+**For each piano** (tunings with the same serial number)
+- Every visit side by side: time, accuracy, arrival, inharmonicity and stretch
+- Drift between visits: where each note started compared with where you left it last time
+
 ## Limits
 
 - Pianoscope saves only the last reading of each note, so you see where each note ended up, not every pass.
-- Starting pitch is only recorded when you do a pitch raise.
+- Starting pitch is only recorded when you do a pitch raise. Tip: start Pitch Raise right after measuring inharmonicity;
+  Pianoscope reuses those readings and only asks for the notes above C7, and the starting pitches then stay in the file.
+- Drift between visits needs a starting pitch on the later visit, so it fills in over time.
 - If you tune a piano again in the same file, Pianoscope overwrites the earlier tuning. Keep a copy of the
   older file if you want both in the report.
 - Piano type and make come from Pianoscope's make and model fields when filled in; otherwise they're guessed

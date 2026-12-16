@@ -180,7 +180,15 @@ function overview() {
   if (!T.list.length) { location.hash = '#/'; return; }
   const filters = el('div', 'filters'); const inner = el('div');
   root.append(filters, inner);
-  PSV.overview(inner, filters, T.list.map((t) => t.S), {breakMinutes: PSA.BREAK / 60, open: (id) => { location.hash = '#/t/' + encodeURIComponent(id); }});
+  PSV.overview(inner, filters, T.list.map((t) => t.S), {breakMinutes: PSA.BREAK / 60, open: (id) => { location.hash = '#/t/' + encodeURIComponent(id); },
+    piano: (k) => { location.hash = '#/p/' + encodeURIComponent(k); }});
+}
+function piano(key) {
+  const rows = T.list.map((t) => t.S), root = $('root'); root.replaceChildren();
+  const g = PS.pianoGroups(rows).find((x) => x.key === key);
+  if (!g) { setBar('Piano', '', true); root.append(el('div', 'empty', 'No saved tunings for that serial number.')); return; }
+  setBar(g.rows[g.rows.length - 1].name, g.rows.length + ' visit' + (g.rows.length > 1 ? 's' : ''), true);
+  PSV.piano(root, g.rows, {open: (id) => { location.hash = '#/t/' + encodeURIComponent(id); }});
 }
 function tuning(key) {
   const t = T.list.find((x) => x.key === key);
@@ -190,7 +198,9 @@ function tuning(key) {
   const rows = T.list.map((x) => x.S), same = rows.filter((r) => r.kind && r.kind === t.R.kind);
   const D = {tuning: t.R, summary: t.S, file: t.file, old_copy: false, all_median: PSA.medians(rows), all_n: rows.length,
     kind_median: same.length > 2 ? PSA.medians(same) : null, kind_n: same.length, break_minutes: PSA.BREAK / 60};
-  PSV.tuning(root, D, {credit: CREDIT, onKind: async (k, kind) => {
+  const g = PS.pianoOf(rows, t.S);
+  const pn = g && {n: g.rows.length, idx: g.rows.indexOf(t.S) + 1, href: '#/p/' + encodeURIComponent(g.key)};
+  PSV.tuning(root, D, {credit: CREDIT, piano: pn, onKind: async (k, kind) => {
     const kinds = Object.assign({}, T.kinds); if (kind) kinds[k] = kind; else delete kinds[k];
     await setMeta('kinds', kinds); await load(); route();
   }});
@@ -203,6 +213,7 @@ function route() {
   PS.tipHide();
   if (h === '/overview') overview();
   else if (h.startsWith('/t/')) tuning(decodeURIComponent(h.slice(3)));
+  else if (h.startsWith('/p/')) piano(decodeURIComponent(h.slice(3)));
   else home();
   window.scrollTo(0, 0);
 }

@@ -8,7 +8,7 @@ const BREAK = 300, SESSION_SPLIT = 6 * 3600, PARTIALS_SHOWN = 24, FIT_PARTIALS =
 const APPLE = Date.UTC(2001, 0, 1);
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLATS = {Db: 'C#', Eb: 'D#', Gb: 'F#', Ab: 'G#', Bb: 'A#'};
-const SECTIONS = ['Bass', 'Middle', 'Treble'];
+const SECTIONS = ['Low', 'Middle', 'High'];
 const MAKES = ['Kawai', 'Shigeru Kawai', 'Yamaha', 'Steinway', 'Baldwin', 'Boston', 'Young Chang', 'Hallet Davis',
   'Wurlitzer', 'Cable Nelson', 'Charles Walter', 'Story and Clark', 'Kohler & Campbell', 'Schulze Pollman',
   'Samick', 'Cristofori', 'Chickering', 'Everett', 'Mehlin', 'Weinbach', 'Wellington', 'Kimball', 'Stein',
@@ -20,7 +20,7 @@ const UPRIGHT_HINT = /\b(upright|console|spinet|studio|K-?\d+E?|\d{3}[NM]|ST-?1|
 
 const midi = (n) => { const m = /^([A-G][#b]?)(-?\d)$/.exec(n || ''); if (!m) return null; const nm = FLATS[m[1]] || m[1]; return 12 * (+m[2] + 1) + NAMES.indexOf(nm); };
 const BASS_TOP = midi('C#3'), MID_TOP = midi('G5');
-const section = (n) => { const k = midi(n); return k <= BASS_TOP ? 'Bass' : k <= MID_TOP ? 'Middle' : 'Treble'; };
+const section = (n) => { const k = midi(n); return k <= BASS_TOP ? 'Low' : k <= MID_TOP ? 'Middle' : 'High'; };
 const iso = (s) => new Date(APPLE + s * 1000).toISOString();
 // Python's round() goes to the even neighbor on an exact .5; match it so both sites show the same numbers.
 const rint = (x) => { const r = Math.round(x); return Math.abs(x % 1) === 0.5 && r % 2 !== 0 ? r - 1 : r; };
@@ -121,10 +121,19 @@ function analyze(d) {
   SECTIONS.forEach((s) => { accSec[s] = accOf(notes.filter((r) => r.section === s)); });
 
   // arrival
-  const st = notes.filter((r) => r.start !== null).map((r) => r.start - r.target);
+  const arrOf = (rows) => {
+    const st = rows.filter((r) => r.start !== null).map((r) => r.start - r.target);
+    if (!st.length) return null;
+    return {n: st.length, mean: r1(sum(st) / st.length), mean_abs: r1(sum(st.map(Math.abs)) / st.length),
+      flat10: st.filter((v) => v < -10).length, sharp10: st.filter((v) => v > 10).length,
+      within5: st.filter((v) => Math.abs(v) <= 5).length, worst: r1(st.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a)))};
+  };
   const a4 = notes.find((r) => r.note === 'A4');
-  const arr = st.length ? {n: st.length, mean: r1(sum(st) / st.length), mean_abs: r1(sum(st.map(Math.abs)) / st.length),
-    flat10: st.filter((v) => v < -10).length, a4: a4 && a4.start !== null ? a4.start : null} : null;
+  const arr = arrOf(notes);
+  if (arr) {
+    arr.a4 = a4 && a4.start !== null ? a4.start : null;
+    arr.sec = {}; SECTIONS.forEach((s) => { arr.sec[s] = arrOf(notes.filter((r) => r.section === s)); });
+  }
 
   // time
   const gaps = final.slice(1).map((p, i) => p.date - final[i].date);
@@ -246,7 +255,7 @@ function analyze(d) {
     serial: d.serialNumber || '', style: (d.tuningStyle || {}).name || '', cp, date: iso(s0), pitch_raise: !!raiseSecs, stale_sessions: staleSessions,
     notes, acc, acc_sec: accSec, arr, time, breaks, sections: secRows, segs, per_note: perNote, ih: ihr, ihf, spectrum, partials, tone,
     ih_fit: ihFit, ihm, switching, scale, model: (d.model || '').trim(),
-    raise_readings: raiseReadings.length};
+    raise_readings: raiseReadings.length, ...serialOf(d)};
 }
 
 function summary(R) {
@@ -254,13 +263,26 @@ function summary(R) {
   const f = R.ihf || {}, g = (k, f2) => (s[k] || {})[f2] ?? null;
   return {name: R.name, make: R.make, kind: R.kind, date: R.date, pitch_raise: R.pitch_raise, clock: t.clock, active: t.active,
     breaks: t.breaks, measure: t.measure, raise: t.raise, fine: t.fine, spn: t.spn,
-    spn_bass: g('Bass', 'spn'), spn_mid: g('Middle', 'spn'), spn_treble: g('Treble', 'spn'),
-    min_bass: g('Bass', 'minutes'), min_mid: g('Middle', 'minutes'), min_treble: g('Treble', 'minutes'),
+    spn_bass: g('Low', 'spn'), spn_mid: g('Middle', 'spn'), spn_treble: g('High', 'spn'),
+    min_bass: g('Low', 'minutes'), min_mid: g('Middle', 'minutes'), min_treble: g('High', 'minutes'),
     measured: a.measured || 0, mean_abs: a.mean_abs ?? null, rms: a.rms ?? null, p1: a.p1 ?? null, p2: a.p2 ?? null, lean: a.lean ?? null, max: a.max ?? null,
-    miss_bass: R.acc_sec.Bass.mean_abs ?? null, miss_mid: R.acc_sec.Middle.mean_abs ?? null, miss_treble: R.acc_sec.Treble.mean_abs ?? null,
+    miss_bass: R.acc_sec.Low.mean_abs ?? null, miss_mid: R.acc_sec.Middle.mean_abs ?? null, miss_treble: R.acc_sec.High.mean_abs ?? null,
     arrival: (R.arr || {}).mean ?? null, stretch: f.range ?? null, stretch_lo: (f.lo || {}).target ?? null, stretch_hi: (f.hi || {}).target ?? null,
-    b_a4: f.b_a4 ?? null, style: R.style, bright_bass: R.tone.Bass, bright_mid: R.tone.Middle, bright_treble: R.tone.Treble, partial_fit: R.tone.fit, switching: R.switching,
-    treble_growth: (R.ihm || {}).treble_growth ?? null, bass_rise: (R.ihm || {}).bass_rise ?? null, cross_note: (R.ihm || {}).cross_note ?? null, b_min: (R.ihm || {}).b_min ?? null};
+    b_a4: f.b_a4 ?? null, style: R.style, bright_bass: R.tone.Low, bright_mid: R.tone.Middle, bright_treble: R.tone.High, partial_fit: R.tone.fit, switching: R.switching,
+    treble_growth: (R.ihm || {}).treble_growth ?? null, bass_rise: (R.ihm || {}).bass_rise ?? null, cross_note: (R.ihm || {}).cross_note ?? null, b_min: (R.ihm || {}).b_min ?? null,
+    arrival_abs: (R.arr || {}).mean_abs ?? null, arr_bass: arrSec(R, 'Low'), arr_mid: arrSec(R, 'Middle'), arr_treble: arrSec(R, 'High'),
+    serial: R.serial, serial_keys: R.serial_keys,
+    offs: Object.fromEntries(R.notes.filter((r) => r.off !== null && !r.misread).map((r) => [r.note, r.off])),
+    starts: Object.fromEntries(R.notes.filter((r) => r.start !== null).map((r) => [r.note, r1(r.start - r.target)]))};
+}
+const arrSec = (R, s) => (((R.arr || {}).sec || {})[s] || {}).mean ?? null;
+// The piano's serial (see serial_of in pianoscope_analysis.py).
+function serialOf(d) {
+  const field = (d.serialNumber || '').split(/\s+/).filter(Boolean).join(' ');
+  const toks = (d.name || '').split(/\s+/).filter((t) => (t.match(/\d/g) || []).length >= 4);
+  const tok = toks.length ? toks[toks.length - 1] : '';
+  const keys = [...new Set([field, tok].map((x) => x.replace(/\D/g, '')).filter((k) => k.length >= 4))].sort();
+  return {serial: field || tok || null, serial_keys: keys};
 }
 
 // Medians the tuning page compares against .

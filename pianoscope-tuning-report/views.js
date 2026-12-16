@@ -30,6 +30,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
     if (R.pitch_raise) tags.append(el('span', 'tag raise', 'Pitch raise'));
     if (D.old_copy) tags.append(el('span', 'tag', 'Earlier tuning (older copy of this file)'));
     if (R.stale_sessions) tags.append(el('span', 'tag', 'File reused: older readings ignored'));
+    if (opts.piano && opts.piano.n > 1) { const a = el('a', 'tag', `Visit ${opts.piano.idx} of ${opts.piano.n} to this piano · see all`); a.href = opts.piano.href; a.style.textDecoration = 'none'; tags.append(a); }
     if (tags.children.length) left.append(tags);
     const kind = el('div', 'kind'); kind.append(document.createTextNode('Piano type'));
     const seg = el('div', 'chips');
@@ -77,6 +78,32 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
           (n) => `<b>${n.note}</b> <span class="m">${n.section}</span><br>Target ${sgn(n.target)}¢` + (has(n.start) ? `<br>Started ${sgn(n.start)}¢` : '') + (has(n.final) ? `<br>Left at ${sgn(n.final)}¢ (${sgn(n.off)}¢ off)` : '<br><span class="m">No reading after tuning</span>') + (n.misread ? '<br><span class="m">Likely a mis-read · left out of averages</span>' : ''));
       });
     }
+    if (R.arr) {
+      const c = card('How far out it was when you arrived', 'Starting pitch minus target, from the readings taken before the pitch raise. Below the line is flat.');
+      const pts = R.notes.filter((n) => has(n.start)).map((n) => ({note: n.note, section: n.section, v: n.start - n.target}));
+      const lim = Math.max(10, Math.ceil(d3.max(pts, (p) => Math.abs(p.v))));
+      chart(c, 210, 'Cents each note started above or below target', {t: 16}, (g, w, h) => {
+        const x = d3.scaleBand().domain(names).range([0, w]).padding(0.2), y = d3.scaleLinear().domain([-lim, Math.max(5, d3.max(pts, (p) => p.v))]).nice().range([h, 0]);
+        PS.gridY(g, y, w, (v) => (v > 0 ? '+' : '') + v);
+        PS.keyAxis(g, x, names, h);
+        g.append('line').attr('x1', 0).attr('x2', w).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--line-2)');
+        g.append('g').selectAll('rect').data(pts).join('rect').attr('x', (p) => x(p.note)).attr('width', Math.max(1, x.bandwidth()))
+          .attr('y', (p) => y(Math.max(0, p.v))).attr('height', (p) => Math.max(1, Math.abs(y(p.v) - y(0)))).attr('rx', Math.min(2, x.bandwidth() / 3))
+          .style('fill', (p) => PS.secColor[p.section]);
+        PS.hover(g.append('g').selectAll('rect').data(pts).join('rect').attr('x', (p) => x(p.note) - x.step() * x.padding() / 2).attr('width', x.step()).attr('y', 0).attr('height', h).style('fill', 'transparent'),
+          (p) => `<b>${p.note}</b> <span class="m">${p.section}</span><br>Started ${sgn(p.v)}¢ from target`);
+      });
+      const tb = el('table', 'ps');
+      tb.innerHTML = '<thead><tr><th>Section</th><th class="num">Notes</th><th class="num">Average</th><th class="num">Avg distance</th><th class="num">10¢+ flat</th><th class="num">10¢+ sharp</th><th class="num">Within 5¢</th><th class="num">Furthest</th></tr></thead>';
+      const body = el('tbody');
+      [...PS.SEC.map((s) => [s, R.arr.sec && R.arr.sec[s]]), ['All', R.arr]].forEach(([s, a]) => {
+        if (!a) return;
+        const tr = el('tr'); if (s === 'All') tr.style.fontWeight = '650';
+        tr.innerHTML = `<td>${s}</td><td class="num">${a.n}</td><td class="num">${sgn(a.mean)}¢</td><td class="num">${f(a.mean_abs, 1)}¢</td><td class="num">${a.flat10}</td><td class="num">${a.sharp10}</td><td class="num">${a.within5}</td><td class="num">${sgn(a.worst)}¢</td>`;
+        body.append(tr);
+      });
+      tb.append(body); const sc = el('div', 'tscroll'); sc.append(tb); c.append(sc);
+    }
     if (A.measured) {
       const c = card('How far each note ended up from target', 'Left at minus target. The shaded band is ±2¢; bars past it are red.');
       const lim = Math.max(3, Math.ceil(d3.max(R.notes, (n) => (has(n.off) ? Math.abs(n.off) : 0))));
@@ -108,7 +135,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
     root.append(el('div', 'ps-h', 'Time'));
     {
       const c = card('Timeline', `Gray is measuring and pitch raising; colors are the fine-tuning pass by section. Hatched spans are breaks (no readings for over ${D.break_minutes} minutes) and don’t count toward active time.`);
-      c.append(legend([['Measure / pitch raise', 'var(--faint)', 'sq'], ['Bass', PS.secColor.Bass, 'sq'], ['Middle', PS.secColor.Middle, 'sq'], ['Treble', PS.secColor.Treble, 'sq']]));
+      c.append(legend([['Measure / pitch raise', 'var(--faint)', 'sq'], ['Low', PS.secColor.Low, 'sq'], ['Middle', PS.secColor.Middle, 'sq'], ['High', PS.secColor.High, 'sq']]));
       chart(c, 74, 'Timeline of the tuning in minutes', {t: 4, l: 8, r: 8, b: 26}, (g, w, h, svg) => {
         const t0 = T.t0, bh = 36;
         const x = d3.scaleLinear().domain([0, (T.t1 - t0) / 60]).range([0, w]);
@@ -126,7 +153,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
       const body = el('tbody'); const add = (a, b, c2, d, e) => { const tr = el('tr'); tr.innerHTML = `<td>${a}</td><td class="num">${b}</td><td class="num">${c2}</td><td class="num">${d}</td><td class="num">${e}</td>`; body.append(tr); };
       if (T.measure) add('Measure inharmonicity', f(T.measure), R.ih.length, '—', '—');
       if (T.raise) add('Pitch raise', f(T.raise), R.notes.filter((n) => has(n.start)).length || '—', '—', '—');
-      const mk = {Bass: 'spn_bass', Middle: 'spn_mid', Treble: 'spn_treble'};
+      const mk = {Low: 'spn_bass', Middle: 'spn_mid', High: 'spn_treble'};
       R.sections.forEach((s) => add(s.section, f(s.minutes), s.notes, s.spn + 's', has(M[mk[s.section]]) ? Math.round(M[mk[s.section]]) + 's' : '—'));
       if (T.setup >= 0.1) add('Setup between steps', f(T.setup), '—', '—', '—');
       add('<b>Active total</b>', '<b>' + f(T.active) + '</b>', R.per_note.length, has(T.spn) ? T.spn + 's' : '—', has(M.spn) ? Math.round(M.spn) + 's' : '—');
@@ -140,7 +167,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
     }
     if (R.per_note.length) {
       const c = card('Time per note, in the order you tuned', 'Seconds from the previous note’s final reading to this one’s. Faded bars are notes right after a break, counted at the median.');
-      c.append(legend([['Bass', PS.secColor.Bass, 'sq'], ['Middle', PS.secColor.Middle, 'sq'], ['Treble', PS.secColor.Treble, 'sq']]));
+      c.append(legend([['Low', PS.secColor.Low, 'sq'], ['Middle', PS.secColor.Middle, 'sq'], ['High', PS.secColor.High, 'sq']]));
       const P = R.per_note, ymax = Math.min(d3.max(P, (p) => p.secs), Math.max(120, d3.quantile(P.map((p) => p.secs).sort(d3.ascending), 0.97) * 1.2));
       chart(c, 220, 'Seconds spent on each note in tuning order', {t: 12}, (g, w, h) => {
         const x = d3.scaleBand().domain(P.map((p) => p.order)).range([0, w]).padding(0.15), y = d3.scaleLinear().domain([0, ymax]).nice().range([h, 0]);
@@ -202,7 +229,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
       }
     }
     if (R.spectrum.length) tone(R, M, names);
-    root.append(el('p', 'note', 'From ' + D.file + '. Bass is A0–C#3, middle D3–G5, treble G#5–C8.' + (opts.credit ? ' ' + opts.credit : '')));
+    root.append(el('p', 'note', 'From ' + D.file + '. Sections are equal thirds by note count: low A0–C#3, middle D3–G5, high G#5–C8.' + (opts.credit ? ' ' + opts.credit : '')));
   }
   // ---- PDF / image of the whole page, always in the light theme at a fixed 960px width so every copy looks the same
   function exportBar(R) {
@@ -221,7 +248,9 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
       save(pdf.output('blob'), base + '.pdf');
     }), mk('Download image (PNG)', '', async () => {
       const cv = await snap(); await new Promise((ok, bad) => cv.toBlob((b) => (b ? (save(b, base + '.png'), ok()) : bad(new Error('no image'))), 'image/png'));
-    }), err);
+    }));
+    if (opts.clientPdf) { const a = el('a', 'btn', 'Client summary (PDF)'); a.href = opts.clientPdf; a.target = '_blank'; a.rel = 'noopener'; bar.append(a); }
+    bar.append(err);
     root.append(bar);
   }
   async function snap() {
@@ -241,7 +270,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
   function tone(R, M, names) {
     root.append(el('div', 'ps-h', 'Tone'));
     const T = R.tone, tiles = el('div', 'ps-tiles');
-    [['Bass', 'bright_bass'], ['Middle', 'bright_mid'], ['Treble', 'bright_treble']].forEach(([s, k]) => {
+    [['Low', 'bright_bass'], ['Middle', 'bright_mid'], ['High', 'bright_treble']].forEach(([s, k]) => {
       if (has(T[s])) tiles.append(tile(s + ' brightness', f(T[s], 2), cmp(T[s], M[k], '', null, 2)));
     });
     if (has(T.fit)) tiles.append(tile('Overtone fit', f(T.fit, 2) + '¢', 'how closely overtones follow the curve · ' + cmp(T.fit, M.partial_fit, '¢', true, 2)));
@@ -296,6 +325,69 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
     });
   }
   
+};
+
+// One piano, every visit. rows = that piano's summaries (oldest first); opts = {open(id)}
+PSV.piano = function (root, rows, opts) {
+  const {el, has, f, sgn, tile, legend, chart} = PS;
+  const card = (title, sub) => { const c = el('section', 'card'); c.append(el('div', 'card-title', title)); c.querySelector('.card-title').style.marginBottom = '10px'; if (sub) c.append(el('p', 'psub', sub)); root.append(c); return c; };
+  root.replaceChildren();
+  const last = rows[rows.length - 1];
+  const head = el('div', 'head'); const left = el('div');
+  left.append(el('h1', '', last.name));
+  const serials = [...new Set(rows.map((r) => r.serial).filter(Boolean))];
+  left.append(el('div', 'meta', [last.make !== 'Other' ? last.make : '', last.kind || '', serials.length ? 'Serial ' + serials.join(' / ') : '',
+    rows.length + ' visit' + (rows.length > 1 ? 's' : '') + ', ' + PS.day(rows[0].date) + (rows.length > 1 ? ' – ' + PS.day(last.date) : '')].filter(Boolean).join(' · ')));
+  if (serials.length > 1) left.append(el('div', 'meta', 'The serial is written differently in some files; they’re matched on the digits.'));
+  head.append(left); root.append(head);
+
+  const drifts = rows.slice(1).map((r, i) => PS.drift(rows[i], r)).filter(Boolean);
+  const tiles = el('div', 'ps-tiles');
+  tiles.append(tile('Visits', String(rows.length), rows.length > 1 ? 'every ' + Math.round((new Date(last.date) - new Date(rows[0].date)) / 864e5 / 30.44 / (rows.length - 1) * 10) / 10 + ' months on average' : 'first visit'));
+  tiles.append(tile('Typical active time', Math.round(PS.median(rows.map((r) => r.active))) + ' min', 'median of these visits'));
+  const ms = rows.map((r) => r.mean_abs).filter(has); if (ms.length) tiles.append(tile('Average miss', f(PS.median(ms), 2) + '¢', 'median of these visits'));
+  if (drifts.length) { const d = drifts[drifts.length - 1]; tiles.append(tile('Latest drift', sgn(d.mean, 1) + '¢', `${Math.round(d.days)} days between visits · ${sgn(d.per_month, 1)}¢ a month`)); }
+  root.append(tiles);
+
+  {
+    const c = card('Visits', 'Tap a visit to open its tuning. Arrived is the average distance from target when you started, on visits where you started a pitch raise.');
+    const tb = el('table', 'ps');
+    tb.innerHTML = '<thead><tr><th>Date</th><th></th><th class="num">Active</th><th class="num">Sec/note</th><th class="num">Miss</th><th class="num">≤2¢</th><th class="num">Arrived</th><th class="num">B at A4</th><th class="num">Stretch</th><th class="num">Bright</th></tr></thead>';
+    const body = el('tbody');
+    rows.slice().reverse().forEach((r) => { const tr = el('tr', 'click'); tr.onclick = () => opts.open(r.id);
+      tr.innerHTML = `<td>${PS.day(r.date)}</td><td>${r.pitch_raise ? '<span class="tag raise">Pitch raise</span>' : ''}</td><td class="num">${f(r.active, 0)} min</td><td class="num">${has(r.spn) ? r.spn + 's' : '—'}</td><td class="num">${f(r.mean_abs, 2)}¢</td><td class="num">${has(r.p2) ? r.p2 + '%' : '—'}</td><td class="num">${has(r.arrival_abs) ? f(r.arrival_abs, 1) + '¢' : '—'}</td><td class="num">${f(r.b_a4, 2)}</td><td class="num">${f(r.stretch, 0)}¢</td><td class="num">${f(r.bright_mid, 2)}</td>`;
+      body.append(tr); });
+    tb.append(body); const sc = el('div', 'tscroll'); sc.append(tb); c.append(sc);
+    if (rows.length > 1) {
+      const b = rows.map((r) => r.b_a4).filter(has); const st = rows.map((r) => r.stretch).filter(has);
+      if (b.length > 1) c.append(el('p', 'note', `Inharmonicity at A4 ranged ${f(d3.min(b), 2)}–${f(d3.max(b), 2)} (×10⁻⁴) and total stretch ${f(d3.min(st), 0)}–${f(d3.max(st), 0)}¢ across visits. Small differences are normal measuring spread; a big jump can mean new strings or a re-measured file.`));
+    }
+  }
+  {
+    const c = card('Drift between visits', 'Where each note started on a visit minus where you left it on the visit before. Below the line means it went flat.');
+    if (!drifts.length) c.append(el('div', 'empty', rows.length < 2 ? 'Drift shows after a second visit.' : 'No drift yet: it needs a visit that started with a pitch raise, so Pianoscope saved where the notes started. Start Pitch Raise right after measuring inharmonicity next time.'));
+    else {
+      const d = drifts[drifts.length - 1];
+      c.append(el('p', 'note', `${PS.day(d.prev.date)} → ${PS.day(d.cur.date)} (${Math.round(d.days)} days): ${PS.SEC.map((s) => has(d.sec[s]) ? `${s.toLowerCase()} ${sgn(d.sec[s], 1)}¢` : null).filter(Boolean).join(' · ')}, average ${sgn(d.mean, 1)}¢.`));
+      c.append(legend(PS.SEC.map((s) => [s, PS.secColor[s], 'sq'])));
+      const names = d.notes.map((x) => x.note).sort((a, b) => PS.midi(a) - PS.midi(b)); const lim = Math.max(5, d3.max(d.notes, (x) => Math.abs(x.v)));
+      chart(c, 200, 'Cents each note moved between the last two visits', {t: 16}, (g, w, h) => {
+        const x = d3.scaleBand().domain(names).range([0, w]).padding(0.2), y = d3.scaleLinear().domain([-lim, lim]).nice().range([h, 0]);
+        PS.gridY(g, y, w, (v) => (v > 0 ? '+' : '') + v + '¢', 4); PS.keyAxis(g, x, names, h);
+        g.append('line').attr('x1', 0).attr('x2', w).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--line-2)');
+        g.append('g').selectAll('rect').data(d.notes).join('rect').attr('x', (p) => x(p.note)).attr('width', Math.max(1, x.bandwidth()))
+          .attr('y', (p) => y(Math.max(0, p.v))).attr('height', (p) => Math.max(1, Math.abs(y(p.v) - y(0)))).attr('rx', Math.min(2, x.bandwidth() / 3)).style('fill', (p) => PS.secColor[p.section]);
+        PS.hover(g.append('g').selectAll('rect').data(d.notes).join('rect').attr('x', (p) => x(p.note) - x.step() * x.padding() / 2).attr('width', x.step()).attr('y', 0).attr('height', h).style('fill', 'transparent'),
+          (p) => `<b>${p.note}</b> <span class="m">${p.section}</span><br>Moved ${sgn(p.v, 1)}¢ since the last visit`);
+      });
+      if (drifts.length > 1) {
+        const tb = el('table', 'ps'); tb.innerHTML = '<thead><tr><th>Between</th><th class="num">Days</th><th class="num">Average</th><th class="num">Low</th><th class="num">Middle</th><th class="num">High</th><th class="num">Per month</th></tr></thead>';
+        const body = el('tbody'); drifts.slice().reverse().forEach((x) => { const tr = el('tr');
+          tr.innerHTML = `<td>${PS.day(x.prev.date)} → ${PS.day(x.cur.date)}</td><td class="num">${Math.round(x.days)}</td><td class="num">${sgn(x.mean, 1)}¢</td>${PS.SEC.map((s) => `<td class="num">${sgn(x.sec[s], 1)}¢</td>`).join('')}<td class="num">${sgn(x.per_month, 1)}¢</td>`; body.append(tr); });
+        tb.append(body); const sc = el('div', 'tscroll'); sc.append(tb); c.append(sc);
+      }
+    }
+  }
 };
 
 // rows = summaries (+ id); opts = {open(id), breakMinutes}
@@ -356,7 +448,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
     const gs = d3.groups(rows, by).filter(([k, rs]) => k && rs.length >= 2).sort((a, b) => b[1].length - a[1].length);
     if (!gs.length) return;
     const tb = el('table', 'ps');
-    tb.innerHTML = `<thead><tr><th>${title}</th><th class="num">Tunings</th><th class="num">Active min</th><th class="num">Sec/note</th><th class="num">Bass</th><th class="num">Middle</th><th class="num">Treble</th><th class="num">Avg miss</th><th class="num">Within 2¢</th><th class="num">Stretch</th><th class="num">Treble ×/oct</th><th class="num">Brightness</th></tr></thead>`;
+    tb.innerHTML = `<thead><tr><th>${title}</th><th class="num">Tunings</th><th class="num">Active min</th><th class="num">Sec/note</th><th class="num">Low</th><th class="num">Middle</th><th class="num">High</th><th class="num">Avg miss</th><th class="num">Within 2¢</th><th class="num">Stretch</th><th class="num">Treble ×/oct</th><th class="num">Brightness</th></tr></thead>`;
     const body = el('tbody');
     gs.forEach(([k, rs]) => { const m = (key, d = 0) => { const v = median(rs.map((r) => r[key])); return has(v) ? Number(v).toFixed(d) : '—'; };
       const tr = el('tr'); tr.innerHTML = `<td>${PS.esc(k)}</td><td class="num">${rs.length}</td><td class="num">${m('active')}</td><td class="num">${m('spn')}s</td><td class="num">${m('spn_bass')}s</td><td class="num">${m('spn_mid')}s</td><td class="num">${m('spn_treble')}s</td><td class="num">${m('mean_abs', 2)}¢</td><td class="num">${m('p2')}%</td><td class="num">${m('stretch')}¢</td><td class="num">${m('treble_growth', 2)}</td><td class="num">${m('bright_mid', 2)}</td>`; body.append(tr); });
@@ -375,12 +467,32 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
     const tiles = el('div', 'ps-tiles');
     tiles.append(tile('Tunings', String(rows.length), `${PS.day(d3.min(rows, (r) => r.date))} – ${PS.day(d3.max(rows, (r) => r.date))}`));
     tiles.append(tile('Typical tuning', Math.round(median(plain.map((r) => r.active)) || med('active')) + ' min', 'median active time' + (pr.length ? ` without a pitch raise · ${Math.round(median(pr.map((r) => r.active)))} min with one (${pr.length})` : '')));
-    tiles.append(tile('Seconds per note', Math.round(med('spn')) + 's', `bass ${Math.round(med('spn_bass'))}s · middle ${Math.round(med('spn_mid'))}s · treble ${Math.round(med('spn_treble'))}s`));
+    tiles.append(tile('Seconds per note', Math.round(med('spn')) + 's', `low ${Math.round(med('spn_bass'))}s · middle ${Math.round(med('spn_mid'))}s · high ${Math.round(med('spn_treble'))}s`));
     tiles.append(tile('Average miss', f(med('mean_abs'), 2) + '¢', 'median across tunings, re-measured notes only'));
     tiles.append(tile('Within 2¢', Math.round(med('p2')) + '%', `within 1¢: ${Math.round(med('p1'))}%`));
     tiles.append(tile('Time tuning', f(hours, 1) + ' hr', brk >= 0.1 ? `${f(brk, 1)} hr of breaks left out` : 'no breaks found'));
     root.append(tiles);
   
+    {
+      const byDate = rows.slice().sort((a, b) => d3.ascending(a.date, b.date)), k = Math.floor(byDate.length / 3);
+      if (k >= 4) {
+        const early = byDate.slice(0, k), late = byDate.slice(-k);
+        const c = card(root, 'Then vs now', `Your earliest ${k} tunings here against your latest ${k} (${PS.day(early[0].date)} – ${PS.day(early[k - 1].date)} vs ${PS.day(late[0].date)} – ${PS.day(late[k - 1].date)}). Medians; lower is better except Within 2¢.`);
+        const tb = el('table', 'ps'); tb.innerHTML = '<thead><tr><th></th><th class="num">Then</th><th class="num">Now</th><th class="num">Change</th></tr></thead>';
+        const body = el('tbody');
+        [['Active minutes (no pitch raise)', (rs) => median(rs.filter((r) => !r.pitch_raise).map((r) => r.active)), 0, ' min', true],
+         ['Seconds per note', (rs) => median(rs.map((r) => r.spn)), 0, 's', true], ['Low', (rs) => median(rs.map((r) => r.spn_bass)), 0, 's', true],
+         ['Middle', (rs) => median(rs.map((r) => r.spn_mid)), 0, 's', true], ['High', (rs) => median(rs.map((r) => r.spn_treble)), 0, 's', true],
+         ['Average miss', (rs) => median(rs.map((r) => r.mean_abs).filter(has)), 2, '¢', true], ['Within 2¢', (rs) => median(rs.map((r) => r.p2).filter(has)), 0, '%', false]]
+          .forEach(([label, fn, d, u, lowGood]) => {
+            const a = fn(early), b = fn(late); if (!has(a) || !has(b)) return;
+            const ch = b - a, better = lowGood ? ch < 0 : ch > 0, flat = Math.abs(ch) < (d ? 0.05 : 1);
+            const tr = el('tr'); tr.innerHTML = `<td>${label}</td><td class="num">${f(a, d)}${u}</td><td class="num">${f(b, d)}${u}</td><td class="num" style="color:${flat ? 'var(--mute)' : better ? 'var(--good)' : 'var(--bad)'}">${flat ? 'same' : (ch > 0 ? '+' : '−') + f(Math.abs(ch), d) + u + (better ? ' better' : ' worse')}</td>`;
+            body.append(tr);
+          });
+        tb.append(body); const sc = el('div', 'tscroll'); sc.append(tb); c.append(sc);
+      }
+    }
     root.append(el('div', 'ps-h', 'Speed'));
     {
       const c = card(root, 'Active tuning time per tuning', `Each dot is a tuning (tap to open it); lines are monthly medians. Breaks over ${BREAK} minutes are left out.`);
@@ -392,7 +504,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
       const c = card(root, 'Seconds per note by section', 'Monthly medians of the fine-tuning pass. Lower is faster.');
       c.append(legend(PS.SEC.map((s) => [s, PS.secColor[s], 'line'])));
       timeDots(c, 240, 'Median seconds per note by section per month', (v) => Math.round(v) + 's',
-        [['Bass', 'spn_bass'], ['Middle', 'spn_mid'], ['Treble', 'spn_treble']].map(([s, k]) => ({label: s, color: PS.secColor[s], rows, val: (r) => r[k], dots: false})), {zero: true});
+        [['Low', 'spn_bass'], ['Middle', 'spn_mid'], ['High', 'spn_treble']].map(([s, k]) => ({label: s, color: PS.secColor[s], rows, val: (r) => r[k], dots: false})), {zero: true});
     }
     root.append(el('div', 'ps-h', 'Accuracy'));
     {
@@ -402,7 +514,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
     {
       const two = el('div', 'two'); root.append(two);
       const c = card(two, 'Miss by section', 'Median of each tuning’s average miss in that section.');
-      const data = [['Bass', 'miss_bass'], ['Middle', 'miss_mid'], ['Treble', 'miss_treble']].map(([s, k]) => ({s, v: median(rows.map((r) => r[k]))})).filter((d) => has(d.v));
+      const data = [['Low', 'miss_bass'], ['Middle', 'miss_mid'], ['High', 'miss_treble']].map(([s, k]) => ({s, v: median(rows.map((r) => r[k]))})).filter((d) => has(d.v));
       chart(c, 170, 'Median miss by section', {l: 64, r: 48, b: 10, t: 6}, (g, w, h) => {
         const y = d3.scaleBand().domain(data.map((d) => d.s)).range([0, h]).padding(0.35), x = d3.scaleLinear().domain([0, d3.max(data, (d) => d.v) * 1.1]).range([0, w]);
         g.append('g').selectAll('rect').data(data).join('rect').attr('y', (d) => y(d.s)).attr('height', y.bandwidth()).attr('x', 0).attr('width', (d) => x(d.v)).attr('rx', 4).style('fill', (d) => PS.secColor[d.s]);
@@ -426,7 +538,87 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
       if (c2.dataset.note) c2.append(el('p', 'note', c2.dataset.note + '.'));
     }
   
+    // where notes are left (and where they start), note by note across tunings
+    function noteBars(parent, label, key, opts2) {
+      const by = {};
+      rows.forEach((r) => Object.entries(r[key] || {}).forEach(([n, v]) => { (by[n] = by[n] || []).push(v); }));
+      const data = Object.entries(by).filter(([, vs]) => vs.length >= (opts2.min || 3)).map(([n, vs]) => ({note: n, section: PS.section(n), v: median(vs), n: vs.length,
+        out: vs.filter((v) => Math.abs(v) > (opts2.band || 2)).length, mean: d3.mean(vs)})).sort((a, b) => PS.midi(a.note) - PS.midi(b.note));
+      if (!data.length) { parent.append(el('div', 'empty', opts2.empty || 'Not enough data yet.')); return null; }
+      const names = data.map((d) => d.note), lim = Math.max(opts2.lim || 1, d3.max(data, (d) => Math.abs(d.v)));
+      chart(parent, 200, label, {t: 16}, (g, w, h) => {
+        const x = d3.scaleBand().domain(names).range([0, w]).padding(0.2), y = d3.scaleLinear().domain(opts2.flatOnly ? [-lim, Math.max(lim * 0.2, d3.max(data, (d) => d.v))] : [-lim, lim]).nice().range([h, 0]);
+        PS.gridY(g, y, w, (v) => (v > 0 ? '+' : '') + v + '¢', 4);
+        PS.keyAxis(g, x, names, h);
+        g.append('line').attr('x1', 0).attr('x2', w).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--line-2)');
+        g.append('g').selectAll('rect').data(data).join('rect').attr('x', (d) => x(d.note)).attr('width', Math.max(1, x.bandwidth()))
+          .attr('y', (d) => y(Math.max(0, d.v))).attr('height', (d) => Math.max(1, Math.abs(y(d.v) - y(0)))).attr('rx', Math.min(2, x.bandwidth() / 3))
+          .style('fill', (d) => PS.secColor[d.section]);
+        PS.hover(g.append('g').selectAll('rect').data(data).join('rect').attr('x', (d) => x(d.note) - x.step() * x.padding() / 2).attr('width', x.step()).attr('y', 0).attr('height', h).style('fill', 'transparent'),
+          (d) => `<b>${d.note}</b> <span class="m">${d.section}</span><br>Median ${sgn(d.v, 2)}¢ · average ${sgn(d.mean, 2)}¢<br><span class="m">${d.n} tunings · ${d.out} more than ${opts2.band || 2}¢ off</span>`);
+      });
+      return data;
+    }
+    const secLine = (data, fmt) => PS.SEC.map((s) => { const v = data.filter((d) => d.section === s).map((d) => d.v); return v.length ? `${s.toLowerCase()} ${fmt(d3.mean(v))}` : null; }).filter(Boolean).join(' · ');
+    {
+      const c = card(root, 'Your lean, note by note', 'The median of where you left each note across these tunings, in cents from Pianoscope’s target. Bars above the line mean you tend to leave that note sharp; below, flat. Mis-reads are left out.');
+      c.append(legend(PS.SEC.map((s) => [s, PS.secColor[s], 'sq'])));
+      const data = noteBars(c, 'Median cents from target for each note', 'offs', {lim: 1, band: 2});
+      if (data) {
+        const big = data.filter((d) => Math.abs(d.v) >= 0.5).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 5);
+        c.append(el('p', 'note', `Average lean by section: ${secLine(data, (v) => sgn(v, 2) + '¢')}. ` + (big.length ? 'Notes with the clearest lean: ' + big.map((d) => `${d.note} ${sgn(d.v, 1)}¢`).join(', ') + '.' : 'No note leans by half a cent or more, so there’s no consistent bias.')));
+      }
+    }
+    {
+      const ar = rows.filter((r) => has(r.arrival));
+      root.append(el('div', 'ps-h', 'Arrival'));
+      const c = card(root, 'How far out pianos were when you arrived', `Starting pitch minus target, from tunings where you started a pitch raise (${ar.length} here). That’s the only time Pianoscope saves where notes started.`);
+      if (!ar.length) c.append(el('div', 'empty', 'No pitch-raise tunings in this filter.'));
+      else {
+        const t2 = el('div', 'ps-tiles');
+        t2.append(tile('Average distance', f(median(ar.map((r) => r.arrival_abs)), 1) + '¢', 'median across tunings'));
+        PS.SEC.forEach((s, i) => { const k = ['arr_bass', 'arr_mid', 'arr_treble'][i]; const v = median(ar.map((r) => r[k]).filter(has)); if (has(v)) t2.append(tile(s, sgn(v, 1) + '¢', 'median of each tuning’s average')); });
+        c.append(t2);
+        c.append(legend(PS.SEC.map((s) => [s, PS.secColor[s], 'sq'])));
+        noteBars(c, 'Median starting cents from target for each note', 'starts', {lim: 5, band: 10, min: 2, flatOnly: true});
+        if (ar.length >= 3) { c.append(el('p', 'psub', 'Average distance per tuning over time. Dots are tunings (tap to open); the line is the monthly median.'));
+          timeDots(c, 200, 'Average starting distance from target per tuning over time', (v) => f(v, 1) + '¢', [{label: 'Average distance', color: 'var(--s-raise)', rows: ar, val: (r) => r.arrival_abs}], {zero: true}); }
+      }
+    }
     root.append(el('div', 'ps-h', 'Pianos'));
+    {
+      const groups = PS.pianoGroups(rows).filter((g) => g.rows.length > 1).sort((a, b) => (a.rows[a.rows.length - 1].date < b.rows[b.rows.length - 1].date ? 1 : -1));
+      const c = card(root, 'Pianos you’ve tuned more than once', 'Matched by serial number. Tap one to see every visit and how it drifted in between.');
+      if (!groups.length) c.append(el('div', 'empty', 'None in this filter yet.'));
+      else {
+        const tb = el('table', 'ps'); tb.innerHTML = '<thead><tr><th>Piano</th><th class="num">Visits</th><th>First</th><th>Latest</th><th class="num">Drift / month</th></tr></thead>';
+        const body = el('tbody');
+        groups.forEach((g) => { const ds = g.rows.slice(1).map((r, i) => PS.drift(g.rows[i], r)).filter(Boolean); const l = g.rows[g.rows.length - 1];
+          const tr = el('tr', 'click'); tr.onclick = () => opts.piano && opts.piano(g.key);
+          tr.innerHTML = `<td style="white-space:normal">${PS.esc(l.name)}</td><td class="num">${g.rows.length}</td><td>${PS.day(g.rows[0].date)}</td><td>${PS.day(l.date)}</td><td class="num">${ds.length ? sgn(ds[ds.length - 1].per_month, 1) + '¢' : '—'}</td>`;
+          body.append(tr); });
+        tb.append(body); const sc = el('div', 'tscroll'); sc.append(tb); c.append(sc);
+      }
+      // seasonal: every drift reading across pianos, placed at the middle of its interval
+      const all = PS.pianoGroups(rows).flatMap((g) => g.rows.slice(1).map((r, i) => PS.drift(g.rows[i], r)).filter(Boolean));
+      const c2 = card(root, 'Drift by time of year', 'Each dot is one piano between two visits: its average drift per month, placed at the middle of the gap. Over a year this shows which months pull pianos flat or sharp.');
+      if (all.length < 3) c2.append(el('div', 'empty', `${all.length ? 'Only ' + all.length + ' drift reading' + (all.length > 1 ? 's' : '') + ' so far' : 'No drift readings yet'}. They come from a repeat visit that starts with a pitch raise, so this fills in as you tune pianos you’ve seen before.`));
+      else {
+        const pts = all.map((d) => ({d: new Date((new Date(d.prev.date).getTime() + new Date(d.cur.date).getTime()) / 2), v: d.per_month, x: d}));
+        chart(c2, 220, 'Drift per month by time of year', {l: 46, r: 16}, (g, w, h) => {
+          const x = d3.scaleLinear().domain([0, 12]).range([0, w]), lim = Math.max(2, d3.max(pts, (p) => Math.abs(p.v)));
+          const y = d3.scaleLinear().domain([-lim, lim]).nice().range([h, 0]);
+          PS.gridY(g, y, w, (v) => (v > 0 ? '+' : '') + v + '¢', 4);
+          PS.axisX(g, x, h, d3.axisBottom(x).tickValues(d3.range(0.5, 12, 1)).tickFormat((v) => 'JFMAMJJASOND'[Math.floor(v)]));
+          g.append('line').attr('x1', 0).attr('x2', w).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--line-2)');
+          const doy = (dt) => dt.getMonth() + (dt.getDate() - 0.5) / 31;
+          PS.hover(g.append('g').selectAll('circle').data(pts).join('circle').attr('cx', (p) => x(doy(p.d))).attr('cy', (p) => y(p.v)).attr('r', 4.5)
+            .style('fill', 'var(--acc)').style('opacity', 0.7).style('stroke', 'var(--surface)').style('stroke-width', 1.5),
+            (p) => `<b>${PS.esc(p.x.cur.name)}</b><br><span class="m">${PS.day(p.x.prev.date)} → ${PS.day(p.x.cur.date)}</span><br>${sgn(p.v, 1)}¢ a month (${sgn(p.x.mean, 1)}¢ over ${Math.round(p.x.days)} days)`);
+        });
+      }
+    }
+
     {
       const c = card(root, 'Stretch vs inharmonicity', 'Each dot is a piano: inharmonicity at A4 against total stretch from the lowest to the highest note. Shorter scales sit up and to the right.');
       c.append(legend([['Grand', 'var(--s-bass)'], ['Upright', 'var(--s-mid)'], ['Not set', 'var(--faint)']]));
@@ -451,7 +643,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
           tr.innerHTML = `<td style="white-space:normal">${PS.esc(r.name)}</td><td>${r.kind || '—'}</td><td class="num">${f(r.bright_mid, 2)}</td>`; body.append(tr); });
         tb.append(body); d.append(tb); return d; };
       const two = el('div', 'two'); two.append(list(pts.slice(0, 5), 'Brightest'), list(pts.slice(-5).reverse(), 'Darkest')); c.append(two);
-      c.append(el('p', 'note', `Median ${f(median(pts.map((r) => r.bright_mid)), 2)} across ${pts.length} tunings. Bass ${f(med('bright_bass'), 2)}, treble ${f(med('bright_treble'), 2)}.`));
+      c.append(el('p', 'note', `Median ${f(median(pts.map((r) => r.bright_mid)), 2)} across ${pts.length} tunings. Low ${f(med('bright_bass'), 2)}, high ${f(med('bright_treble'), 2)}.`));
     }
     { const c = card(root, 'By piano type', 'Medians. Set a piano’s type on its tuning page if it’s missing.'); groupTable(c, rows, (r) => r.kind || 'Not set', 'Type'); }
     { const c = card(root, 'By make', 'Makes with at least two tunings. Medians.'); groupTable(c, rows, (r) => r.make, 'Make'); }
@@ -461,7 +653,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
     root.append(el('div', 'ps-h', 'Every tuning'));
     allTable(rows);
     const m = el('section', 'card method');
-    m.innerHTML = `<b>How these are worked out.</b> <b>Active time</b> adds up measuring, any pitch raise, and the fine-tuning pass, leaving out every break of more than ${BREAK} minutes with no readings. A note tuned right after a break counts at that tuning’s median time per note. <b>Seconds per note</b> is the time between one note’s final reading and the next, during the fine pass. <b>Accuracy</b> only uses notes re-measured during the tuning itself, and leaves out any note whose last reading is 20¢ or more from target: that is almost always Pianoscope catching a stray note or overtone after you finished (those still show, outlined, on the tuning page). Bass is A0–C#3, middle D3–G5, treble G#5–C8. Piano type is guessed from the name when it can be, and you can set it on each tuning page.`;
+    m.innerHTML = `<b>How these are worked out.</b> <b>Active time</b> adds up measuring, any pitch raise, and the fine-tuning pass, leaving out every break of more than ${BREAK} minutes with no readings. A note tuned right after a break counts at that tuning’s median time per note. <b>Seconds per note</b> is the time between one note’s final reading and the next, during the fine pass. <b>Accuracy</b> only uses notes re-measured during the tuning itself, and leaves out any note whose last reading is 20¢ or more from target: that is almost always Pianoscope catching a stray note or overtone after you finished (those still show, outlined, on the tuning page). Sections are equal thirds by note count: low A0–C#3, middle D3–G5, high G#5–C8. Piano type is guessed from the name when it can be, and you can set it on each tuning page.`;
     root.append(m);
   }
   
@@ -469,7 +661,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
   function allTable(rows) {
     const c = el('section', 'card flush'); root.append(c);
     const cols = [['date', 'Date'], ['name', 'Piano'], ['kind', 'Type'], ['active', 'Active', 'num'], ['clock', 'Clock', 'num'], ['spn', 'Sec/note', 'num'],
-      ['spn_bass', 'Bass', 'num'], ['spn_mid', 'Mid', 'num'], ['spn_treble', 'Treble', 'num'], ['mean_abs', 'Miss ¢', 'num'], ['p2', '≤2¢', 'num'], ['stretch', 'Stretch', 'num'], ['bright_mid', 'Bright', 'num']];
+      ['spn_bass', 'Low', 'num'], ['spn_mid', 'Mid', 'num'], ['spn_treble', 'High', 'num'], ['mean_abs', 'Miss ¢', 'num'], ['p2', '≤2¢', 'num'], ['stretch', 'Stretch', 'num'], ['bright_mid', 'Bright', 'num']];
     const tb = el('table', 'ps'); const hr = el('tr');
     cols.forEach(([k, t, cl]) => { const th = el('th', 'sort ' + (cl || ''), t + (sortKey === k ? (sortDir > 0 ? ' ↑' : ' ↓') : '')); th.tabIndex = 0;
       const go = () => { sortDir = sortKey === k ? -sortDir : (k === 'name' || k === 'kind' ? 1 : -1); sortKey = k; c.remove(); allTable(rows); root.append(root.querySelector('.method')); };
