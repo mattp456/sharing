@@ -177,7 +177,7 @@ function analyze(d, noRaise = false) {
   });
   const segs = [];
   if (ih0 !== null) segs.push({phase: 'Measure', from: ih0, to: ih1});
-  if (raiseSecs) segs.push({phase: 'Pitch raise', from: raiseStart, to: passStart});
+  if (raiseSecs) segs.push({phase: 'Pitch adjustment', from: raiseStart, to: passStart});
   runs.forEach((r) => segs.push({phase: r.section, from: r.from, to: r.to}));
   const clock = s1 - s0;
   const active = Math.min(ihSecs + setup + raiseSecs + fineSecs, clock);

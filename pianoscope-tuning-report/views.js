@@ -27,7 +27,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
       PS.clock(T.t0) + ' – ' + PS.clock(T.t1)].filter(Boolean).join(' · ');
     left.append(el('div', 'meta', meta));
     const tags = el('div', 'tagrow'); tags.style.marginTop = '8px';
-    if (R.pitch_raise) tags.append(el('span', 'tag raise', 'Pitch raise'));
+    if (R.pitch_raise) tags.append(el('span', 'tag raise', 'Pitch adjustment'));
     if (D.old_copy) tags.append(el('span', 'tag', 'Earlier tuning (older copy of this file)'));
     if (R.stale_sessions) tags.append(el('span', 'tag', 'File reused: older readings ignored'));
     if (opts.piano && opts.piano.n > 1) { const a = el('a', 'tag', `Visit ${opts.piano.idx} of ${opts.piano.n} to this piano · see all`); a.href = opts.piano.href; a.style.textDecoration = 'none'; tags.append(a); }
@@ -39,7 +39,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
     kind.append(seg);
     if (!R.kind) kind.append(el('span', '', 'not set'));
     if (opts.onRaise && (R.pitch_raise || R.raise_marked)) { // Calliope only: Matt can say a long gap after starting Pitch Raise wasn't a raise
-      const pr = el('div', 'chips'); pr.style.marginTop = '8px'; pr.append(document.createTextNode('Pitch raise '));
+      const pr = el('div', 'chips'); pr.style.marginTop = '8px'; pr.append(document.createTextNode('Pitch adjustment '));
       [['Yes', false], ['No', true]].forEach(([t, no]) => { const b = el('button', 'chip' + (!!R.raise_marked === no ? ' on' : ''), t); b.type = 'button';
         b.onclick = () => opts.onRaise(no); pr.append(b); });
       kind.append(pr);
@@ -141,7 +141,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
     root.append(el('div', 'ps-h', 'Time'));
     {
       const c = card('Timeline', `Gray is measuring and pitch raising; colors are the fine-tuning pass by section. Hatched spans are breaks (no readings for over ${D.break_minutes} minutes) and don’t count toward active time.`);
-      c.append(legend([['Measure / pitch raise', 'var(--faint)', 'sq'], ['Low', PS.secColor.Low, 'sq'], ['Middle', PS.secColor.Middle, 'sq'], ['High', PS.secColor.High, 'sq']]));
+      c.append(legend([['Measure / pitch adjustment', 'var(--faint)', 'sq'], ['Low', PS.secColor.Low, 'sq'], ['Middle', PS.secColor.Middle, 'sq'], ['High', PS.secColor.High, 'sq']]));
       chart(c, 74, 'Timeline of the tuning in minutes', {t: 4, l: 8, r: 8, b: 26}, (g, w, h, svg) => {
         const t0 = T.t0, bh = 36;
         const x = d3.scaleLinear().domain([0, (T.t1 - t0) / 60]).range([0, w]);
@@ -158,7 +158,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
       const tb = el('table', 'ps'); tb.innerHTML = '<thead><tr><th>Step</th><th class="num">Minutes</th><th class="num">Notes</th><th class="num">Sec / note</th><th class="num">Your median</th></tr></thead>';
       const body = el('tbody'); const add = (a, b, c2, d, e) => { const tr = el('tr'); tr.innerHTML = `<td>${a}</td><td class="num">${b}</td><td class="num">${c2}</td><td class="num">${d}</td><td class="num">${e}</td>`; body.append(tr); };
       if (T.measure) add('Measure inharmonicity', f(T.measure), R.ih.length, '—', '—');
-      if (T.raise) add('Pitch raise', f(T.raise), R.notes.filter((n) => has(n.start)).length || '—', '—', '—');
+      if (T.raise) add('Pitch adjustment', f(T.raise), R.notes.filter((n) => has(n.start)).length || '—', '—', '—');
       const mk = {Low: 'spn_bass', Middle: 'spn_mid', High: 'spn_treble'};
       R.sections.forEach((s) => add(s.section, f(s.minutes), s.notes, s.spn + 's', has(M[mk[s.section]]) ? Math.round(M[mk[s.section]]) + 's' : '—'));
       if (T.setup >= 0.1) add('Setup between steps', f(T.setup), '—', '—', '—');
@@ -169,7 +169,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
         c.append(p);
         if (R.breaks.some((b) => b.where.startsWith('during'))) c.append(el('p', 'note', `A note tuned right after a break is counted at this tuning’s median (${Math.round(T.median_note)}s) instead of the whole gap.`));
       }
-      if (T.raise) c.append(el('p', 'note', 'Pianoscope saves no per-note times during a pitch raise, so the whole raise counts as active time.'));
+      if (T.raise) c.append(el('p', 'note', 'Pianoscope saves no per-note times during the Pitch Raise pass, so the whole pass counts as active time.'));
     }
     if (R.per_note.length) {
       const c = card('Time per note, in the order you tuned', 'Seconds from the previous note’s final reading to this one’s. Faded bars are notes right after a break, counted at the median.');
@@ -230,7 +230,7 @@ const {el, has, f, sgn, tile, cmp, legend, chart} = PS;
         const sc = R.scale, bits = [];
         if (sc.wound) bits.push(`wound strings up to <b>${sc.wound}</b>`); if (sc.bridge) bits.push(`bass bridge up to <b>${sc.bridge}</b>`); if (sc.strut) bits.push(`first treble strut above <b>${sc.strut}</b>`);
         const pr = [has(sc.overpull) ? 'overpull ' + sc.overpull : '', has(sc.plain_limit) ? 'plain-string limit ' + sc.plain_limit : '', has(sc.wound_limit) ? 'wound-string limit ' + sc.wound_limit : ''].filter(Boolean);
-        const p = el('p', 'note'); p.innerHTML = '<b>Scale</b> (entered for the pitch raise): ' + bits.join(', ') + '.' + (pr.length ? ' Pitch-raise settings: ' + pr.join(', ') + '.' : '');
+        const p = el('p', 'note'); p.innerHTML = '<b>Scale</b> (entered for Pitch Raise): ' + bits.join(', ') + '.' + (pr.length ? ' Pitch Raise settings: ' + pr.join(', ') + '.' : '');
         c.append(p);
       }
     }
@@ -357,12 +357,12 @@ PSV.piano = function (root, rows, opts) {
   root.append(tiles);
 
   {
-    const c = card('Visits', 'Tap a visit to open its tuning. Arrived is the average distance from target when you started, on visits where you started a pitch raise.');
+    const c = card('Visits', 'Tap a visit to open its tuning. Arrived is the average distance from target when you started, on visits where you started Pitch Raise in Pianoscope.');
     const tb = el('table', 'ps');
     tb.innerHTML = '<thead><tr><th>Date</th><th></th><th class="num">Active</th><th class="num">Sec/note</th><th class="num">Miss</th><th class="num">≤2¢</th><th class="num">Arrived</th><th class="num">B at A4</th><th class="num">Stretch</th><th class="num">Bright</th></tr></thead>';
     const body = el('tbody');
     rows.slice().reverse().forEach((r) => { const tr = el('tr', 'click'); tr.onclick = () => opts.open(r.id);
-      tr.innerHTML = `<td>${PS.day(r.date)}</td><td>${r.pitch_raise ? '<span class="tag raise">Pitch raise</span>' : ''}</td><td class="num">${f(r.active, 0)} min</td><td class="num">${has(r.spn) ? r.spn + 's' : '—'}</td><td class="num">${f(r.mean_abs, 2)}¢</td><td class="num">${has(r.p2) ? r.p2 + '%' : '—'}</td><td class="num">${has(r.arrival_abs) ? f(r.arrival_abs, 1) + '¢' : '—'}</td><td class="num">${f(r.b_a4, 2)}</td><td class="num">${f(r.stretch, 0)}¢</td><td class="num">${f(r.bright_mid, 2)}</td>`;
+      tr.innerHTML = `<td>${PS.day(r.date)}</td><td>${r.pitch_raise ? '<span class="tag raise">Pitch adjustment</span>' : ''}</td><td class="num">${f(r.active, 0)} min</td><td class="num">${has(r.spn) ? r.spn + 's' : '—'}</td><td class="num">${f(r.mean_abs, 2)}¢</td><td class="num">${has(r.p2) ? r.p2 + '%' : '—'}</td><td class="num">${has(r.arrival_abs) ? f(r.arrival_abs, 1) + '¢' : '—'}</td><td class="num">${f(r.b_a4, 2)}</td><td class="num">${f(r.stretch, 0)}¢</td><td class="num">${f(r.bright_mid, 2)}</td>`;
       body.append(tr); });
     tb.append(body); const sc = el('div', 'tscroll'); sc.append(tb); c.append(sc);
     if (rows.length > 1) {
@@ -372,7 +372,7 @@ PSV.piano = function (root, rows, opts) {
   }
   {
     const c = card('Drift between visits', 'Where each note started on a visit minus where you left it on the visit before. Below the line means it went flat.');
-    if (!drifts.length) c.append(el('div', 'empty', rows.length < 2 ? 'Drift shows after a second visit.' : 'No drift yet: it needs a visit that started with a pitch raise, so Pianoscope saved where the notes started. Start Pitch Raise right after measuring inharmonicity next time.'));
+    if (!drifts.length) c.append(el('div', 'empty', rows.length < 2 ? 'Drift shows after a second visit.' : 'No drift yet: it needs a visit where you started Pitch Raise in Pianoscope, so Pianoscope saved where the notes started. Start Pitch Raise right after measuring inharmonicity next time.'));
     else {
       const d = drifts[drifts.length - 1];
       c.append(el('p', 'note', `${PS.day(d.prev.date)} → ${PS.day(d.cur.date)} (${Math.round(d.days)} days): ${PS.SEC.map((s) => has(d.sec[s]) ? `${s.toLowerCase()} ${sgn(d.sec[s], 1)}¢` : null).filter(Boolean).join(' · ')}, average ${sgn(d.mean, 1)}¢.`));
@@ -422,7 +422,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
   const card = (parent, title, sub) => { const c = el('section', 'card'); const t = el('div', 'card-title', title); t.style.marginBottom = '10px'; c.append(t); if (sub) c.append(el('p', 'psub', sub)); parent.append(c); return c; };
   const months = (rows) => d3.groups(rows, (r) => PS.monthKey(r.date)).sort((a, b) => d3.ascending(a[0], b[0]));
   const mdate = (k) => new Date(k + '-15T12:00:00');
-  const tipRow = (r) => `<b>${PS.esc(r.name)}</b><br><span class="m">${PS.day(r.date)}${r.kind ? ' · ' + r.kind : ''}${r.pitch_raise ? ' · pitch raise' : ''}</span>`;
+  const tipRow = (r) => `<b>${PS.esc(r.name)}</b><br><span class="m">${PS.day(r.date)}${r.kind ? ' · ' + r.kind : ''}${r.pitch_raise ? ' · pitch adjustment' : ''}</span>`;
   
   // dots over time + monthly median line; series = [{label,color,rows,val}]
   function timeDots(parent, H, label, yfmt, series, opts = {}) {
@@ -473,7 +473,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
     // headline
     const tiles = el('div', 'ps-tiles');
     tiles.append(tile('Tunings', String(rows.length), `${PS.day(d3.min(rows, (r) => r.date))} – ${PS.day(d3.max(rows, (r) => r.date))}`));
-    tiles.append(tile('Typical tuning', Math.round(median(plain.map((r) => r.active)) || med('active')) + ' min', 'median active time' + (pr.length ? ` without a pitch raise · ${Math.round(median(pr.map((r) => r.active)))} min with one (${pr.length})` : '')));
+    tiles.append(tile('Typical tuning', Math.round(median(plain.map((r) => r.active)) || med('active')) + ' min', 'median active time' + (pr.length ? ` without a pitch adjustment · ${Math.round(median(pr.map((r) => r.active)))} min with one (${pr.length})` : '')));
     tiles.append(tile('Seconds per note', Math.round(med('spn')) + 's', `low ${Math.round(med('spn_bass'))}s · middle ${Math.round(med('spn_mid'))}s · high ${Math.round(med('spn_treble'))}s`));
     tiles.append(tile('Average miss', f(med('mean_abs'), 2) + '¢', 'median across tunings, re-measured notes only'));
     tiles.append(tile('Within 2¢', Math.round(med('p2')) + '%', `within 1¢: ${Math.round(med('p1'))}%`));
@@ -487,7 +487,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
         const c = card(root, 'Then vs now', `Your earliest ${k} tunings here against your latest ${k} (${PS.day(early[0].date)} – ${PS.day(early[k - 1].date)} vs ${PS.day(late[0].date)} – ${PS.day(late[k - 1].date)}). Medians; lower is better except Within 2¢.`);
         const tb = el('table', 'ps'); tb.innerHTML = '<thead><tr><th></th><th class="num">Then</th><th class="num">Now</th><th class="num">Change</th></tr></thead>';
         const body = el('tbody');
-        [['Active minutes (no pitch raise)', (rs) => median(rs.filter((r) => !r.pitch_raise).map((r) => r.active)), 0, ' min', true],
+        [['Active minutes (no pitch adjustment)', (rs) => median(rs.filter((r) => !r.pitch_raise).map((r) => r.active)), 0, ' min', true],
          ['Seconds per note', (rs) => median(rs.map((r) => r.spn)), 0, 's', true], ['Low', (rs) => median(rs.map((r) => r.spn_bass)), 0, 's', true],
          ['Middle', (rs) => median(rs.map((r) => r.spn_mid)), 0, 's', true], ['High', (rs) => median(rs.map((r) => r.spn_treble)), 0, 's', true],
          ['Average miss', (rs) => median(rs.map((r) => r.mean_abs).filter(has)), 2, '¢', true], ['Within 2¢', (rs) => median(rs.map((r) => r.p2).filter(has)), 0, '%', false]]
@@ -503,9 +503,9 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
     root.append(el('div', 'ps-h', 'Speed'));
     {
       const c = card(root, 'Active tuning time per tuning', `Each dot is a tuning (tap to open it); lines are monthly medians. Breaks over ${BREAK} minutes are left out.`);
-      c.append(legend([['No pitch raise', 'var(--acc)'], ['Pitch raise', 'var(--s-raise)']]));
+      c.append(legend([['No pitch adjustment', 'var(--acc)'], ['Pitch adjustment', 'var(--s-raise)']]));
       timeDots(c, 260, 'Active minutes per tuning over time', (v) => Math.round(v) + ' min',
-        [{label: 'No pitch raise', color: 'var(--acc)', rows: plain, val: (r) => r.active}, {label: 'Pitch raise', color: 'var(--s-raise)', rows: pr, val: (r) => r.active, line: pr.length >= 4}], {zero: true});
+        [{label: 'No pitch adjustment', color: 'var(--acc)', rows: plain, val: (r) => r.active}, {label: 'Pitch adjustment', color: 'var(--s-raise)', rows: pr, val: (r) => r.active, line: pr.length >= 4}], {zero: true});
     }
     {
       const c = card(root, 'Seconds per note by section', 'Monthly medians of the fine-tuning pass. Lower is faster.');
@@ -579,8 +579,8 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
     {
       const ar = rows.filter((r) => has(r.arrival));
       root.append(el('div', 'ps-h', 'Arrival'));
-      const c = card(root, 'How far out pianos were when you arrived', `Starting pitch minus target, from tunings where you started a pitch raise (${ar.length} here). That’s the only time Pianoscope saves where notes started.`);
-      if (!ar.length) c.append(el('div', 'empty', 'No pitch-raise tunings in this filter.'));
+      const c = card(root, 'How far out pianos were when you arrived', `Starting pitch minus target, from tunings where you started Pitch Raise in Pianoscope (${ar.length} here). That’s the only time Pianoscope saves where notes started.`);
+      if (!ar.length) c.append(el('div', 'empty', 'No tunings with starting pitches in this filter.'));
       else {
         const t2 = el('div', 'ps-tiles');
         t2.append(tile('Average distance', f(median(ar.map((r) => r.arrival_abs)), 1) + '¢', 'median across tunings'));
@@ -609,7 +609,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
       // seasonal: every drift reading across pianos, placed at the middle of its interval
       const all = PS.pianoGroups(rows).flatMap((g) => g.rows.slice(1).map((r, i) => PS.drift(g.rows[i], r)).filter(Boolean));
       const c2 = card(root, 'Drift by time of year', 'Each dot is one piano between two visits: its average drift per month, placed at the middle of the gap. Over a year this shows which months pull pianos flat or sharp.');
-      if (all.length < 3) c2.append(el('div', 'empty', `${all.length ? 'Only ' + all.length + ' drift reading' + (all.length > 1 ? 's' : '') + ' so far' : 'No drift readings yet'}. They come from a repeat visit that starts with a pitch raise, so this fills in as you tune pianos you’ve seen before.`));
+      if (all.length < 3) c2.append(el('div', 'empty', `${all.length ? 'Only ' + all.length + ' drift reading' + (all.length > 1 ? 's' : '') + ' so far' : 'No drift readings yet'}. They come from a repeat visit where you started Pitch Raise in Pianoscope, so this fills in as you tune pianos you’ve seen before.`));
       else {
         const pts = all.map((d) => ({d: new Date((new Date(d.prev.date).getTime() + new Date(d.cur.date).getTime()) / 2), v: d.per_month, x: d}));
         chart(c2, 220, 'Drift per month by time of year', {l: 46, r: 16}, (g, w, h) => {
@@ -660,7 +660,7 @@ const {el, has, f, sgn, tile, legend, chart, median} = PS;
     root.append(el('div', 'ps-h', 'Every tuning'));
     allTable(rows);
     const m = el('section', 'card method');
-    m.innerHTML = `<b>How these are worked out.</b> <b>Active time</b> adds up measuring, any pitch raise, and the fine-tuning pass, leaving out every break of more than ${BREAK} minutes with no readings. A note tuned right after a break counts at that tuning’s median time per note. <b>Seconds per note</b> is the time between one note’s final reading and the next, during the fine pass. <b>Accuracy</b> only uses notes re-measured during the tuning itself, and leaves out any note whose last reading is 20¢ or more from target: that is almost always Pianoscope catching a stray note or overtone after you finished (those still show, outlined, on the tuning page). Sections are equal thirds by note count: low A0–C#3, middle D3–G5, high G#5–C8. Piano type is guessed from the name when it can be, and you can set it on each tuning page.`;
+    m.innerHTML = `<b>How these are worked out.</b> <b>Active time</b> adds up measuring, any pitch adjustment, and the fine-tuning pass, leaving out every break of more than ${BREAK} minutes with no readings. A note tuned right after a break counts at that tuning’s median time per note. <b>Seconds per note</b> is the time between one note’s final reading and the next, during the fine pass. <b>Accuracy</b> only uses notes re-measured during the tuning itself, and leaves out any note whose last reading is 20¢ or more from target: that is almost always Pianoscope catching a stray note or overtone after you finished (those still show, outlined, on the tuning page). Sections are equal thirds by note count: low A0–C#3, middle D3–G5, high G#5–C8. Piano type is guessed from the name when it can be, and you can set it on each tuning page.`;
     root.append(m);
   }
   

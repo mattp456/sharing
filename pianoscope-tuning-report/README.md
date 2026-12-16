@@ -54,10 +54,11 @@ The download is for technicians who want their own copy, to host on their own we
 ## Limits
 
 - Pianoscope saves only the last reading of each note, so you see where each note ended up, not every pass.
-- Starting pitch is only recorded when you do a pitch raise. Tip: start Pitch Raise right after measuring inharmonicity;
+- Starting pitch is only recorded when you start Pitch Raise in Pianoscope. Tip: start Pitch Raise right after measuring inharmonicity;
   Pianoscope reuses those readings and only asks for the notes above C7, and the starting pitches then stay in the file.
-- A tuning only counts as a pitch raise if the raise pass lasted at least 5 minutes, so starting Pitch Raise just to
-  save the starting pitches and then ending it doesn't mark the tuning as a pitch raise.
+- A tuning only counts as a pitch adjustment (brought up or down to pitch before fine tuning) if the Pitch Raise pass
+  lasted at least 5 minutes, so starting Pitch Raise just to save the starting pitches and then ending it doesn't mark
+  the tuning as one.
 - Drift between visits needs a starting pitch on the later visit, so it fills in over time.
 - If you tune a piano again in the same file, Pianoscope overwrites the earlier tuning. Keep a copy of the
   older file if you want both in the report.

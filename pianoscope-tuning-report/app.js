@@ -162,7 +162,7 @@ async function home() {
       if (mk !== month) { month = mk; box.append(el('div', 'month', mk)); }
       const a = el('a', 'row'); a.href = '#/t/' + encodeURIComponent(key);
       a.innerHTML = `<div class="d">${d.toLocaleDateString([], {weekday: 'short'})}<b>${d.getDate()}</b></div>
-        <div class="main"><div class="nm">${PS.esc(S.name)}</div><div class="tagrow">${S.kind ? `<span class="tag ${S.kind.toLowerCase()}">${S.kind}</span>` : ''}${S.pitch_raise ? '<span class="tag raise">Pitch raise</span>' : ''}</div></div>
+        <div class="main"><div class="nm">${PS.esc(S.name)}</div><div class="tagrow">${S.kind ? `<span class="tag ${S.kind.toLowerCase()}">${S.kind}</span>` : ''}${S.pitch_raise ? '<span class="tag raise">Pitch adjustment</span>' : ''}</div></div>
         <div class="nums"><div><b>${PS.has(S.active) ? Math.round(S.active) : '—'}</b><span>min</span></div><div class="opt"><b>${PS.has(S.spn) ? S.spn : '—'}</b><span>sec/note</span></div><div><b>${PS.f(S.mean_abs, 2)}</b><span>¢ miss</span></div></div>`;
       box.append(a);
     });

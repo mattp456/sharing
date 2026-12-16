@@ -112,7 +112,7 @@ function build(R, header) {
     const flat = arr.mean < 0, far = Math.round(100 * (arr.flat10 + arr.sharp10) / arr.n);
     let t = `When I arrived, the piano was on average **${centsWords(arr.mean)} ${flat ? 'flat' : 'sharp'}**, and ${far}% of the notes were more than 10 cents off.`;
     if (secs.length > 1 && flat) { const w = secs.reduce((a, b) => (b[1].mean < a[1].mean ? b : a)); t += ` The ${w[0].toLowerCase()} part of the keyboard had dropped the most, about ${centsWords(w[1].mean)}.`; }
-    if (R.pitch_raise) t += ' Because it was that far from pitch, I first brought every string up close to pitch (a pitch raise) and then fine-tuned it, so the tuning will be stable.';
+    if (R.pitch_raise) t += ` Because it was that far ${flat ? 'below' : 'above'} pitch, I first brought every string ${flat ? 'up' : 'down'} close to pitch (a pitch adjustment) and then fine-tuned it, so the tuning will be stable.`;
     H('How it was when I arrived'); body(t);
     legend([['Before tuning', GREY, 'bar'], ['After tuning', BLUE, 'dot']]);
     chart(notes, true, 115);
