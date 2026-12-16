@@ -26,21 +26,21 @@ The download is for technicians who want their own copy, to host on their own we
 - Tone brightness
 - Your lean: where you tend to leave each note, sharp or flat, across all tunings
 - Then vs now: your earliest tunings against your latest
-- How far out pianos were when you arrived, by section and note by note (pitch raises only)
+- How far out pianos were when you arrived, by section and note by note (tunings where you started Pitch Raise)
 - Pianos you've tuned more than once (matched by serial number), and drift by time of year
 - A sortable table of every tuning
 
 **For each tuning**
 - Piano name, make, model, serial number and date
 - Final pitch vs target for every note, and which notes missed and by how much
-- Starting pitch and how far out each section was when you arrived (pitch raises only)
+- Starting pitch and how far out each section was when you arrived (tunings where you started Pitch Raise)
 - A timeline of when each note was tuned, with breaks marked
 - Time spent on each note
 - Inharmonicity per note, plus Pianoscope's smoothed curve: where the bass and treble lines meet,
   the rise toward A0 and the treble growth per octave
 - Overtone strength for every note, brightness by section, and how closely each note's overtones
   match the inharmonicity curve
-- Scale facts: wound strings, bass bridge break and treble struts (pitch raises only)
+- Scale facts: wound strings, bass bridge break and treble struts (tunings where you started Pitch Raise)
 - PDF and PNG export
 
 **For each piano** (tunings with the same serial number)
@@ -52,6 +52,8 @@ The download is for technicians who want their own copy, to host on their own we
 - Pianoscope saves only the last reading of each note, so you see where each note ended up, not every pass.
 - Starting pitch is only recorded when you do a pitch raise. Tip: start Pitch Raise right after measuring inharmonicity;
   Pianoscope reuses those readings and only asks for the notes above C7, and the starting pitches then stay in the file.
+- A tuning only counts as a pitch raise if the raise pass lasted at least 5 minutes, so starting Pitch Raise just to
+  save the starting pitches and then ending it doesn't mark the tuning as a pitch raise.
 - Drift between visits needs a starting pitch on the later visit, so it fills in over time.
 - If you tune a piano again in the same file, Pianoscope overwrites the earlier tuning. Keep a copy of the
   older file if you want both in the report.

@@ -4,6 +4,7 @@
 (function (root) {
 'use strict';
 const MISREAD = 20; // cents: final reading this far from target = mis-read, charted but not averaged
+const MIN_RAISE = 300; // seconds: a raise pass shorter than this wasn't a pitch raise (real ones take 11+ min)
 const BREAK = 300, SESSION_SPLIT = 6 * 3600, PARTIALS_SHOWN = 24, FIT_PARTIALS = 12;
 const APPLE = Date.UTC(2001, 0, 1);
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -53,7 +54,7 @@ function pianoInfo(name, manufacturer, model) {
   return {make: make || 'Other', kind, label: clean || raw};
 }
 
-function analyze(d) {
+function analyze(d, noRaise = false) {
   const tpts = ((d.tuning || {}).points) || [];
   if (!tpts.length) throw new Error('No calculated tuning in this file yet.');
   const cp = (((d.tuning || {}).concertPitch || {}).frequency) || ((d.concertPitch || {}).frequency) || 440;
@@ -79,7 +80,8 @@ function analyze(d) {
   const ih = ihAll.filter((p) => inside(p.date));
   const ih0 = ih.length ? Math.min(...ih.map((p) => p.date)) : null;
   const ih1 = ih.length ? Math.max(...ih.map((p) => p.date)) : null;
-  const raiseStart = op.startDate && inside(op.startDate) ? op.startDate : null;
+  let raiseStart = op.startDate && inside(op.startDate) ? op.startDate : null;
+  const hasStart = raiseStart !== null; // starting pitches were saved this session (Pitch Raise was started)
 
   const readings = meas.filter((p) => inside(p.date)).sort((a, b) => a.date - b.date);
   const afterIh = readings.filter((p) => ih1 === null || p.date > ih1 + 1);
@@ -89,12 +91,14 @@ function analyze(d) {
     passStart = rs.length ? rs[0].date : passStart;
     for (let i = 1; i < Math.ceil(rs.length / 2); i++) if (rs[i].date - rs[i - 1].date > 480) { passStart = rs[i].date; break; }
     raiseReadings = rs.filter((p) => p.date < passStart);
+    // Pitch Raise started only to save the starting pitches, then ended without a raise pass: a normal tuning.
+    if (noRaise || passStart - raiseStart < MIN_RAISE) { raiseStart = null; passStart = afterIh[0].date; raiseReadings = []; }
   }
   const final = afterIh.filter((p) => passStart !== null && p.date >= passStart);
   const finalByNote = {}; final.forEach((p) => { finalByNote[p.note] = p; });
 
   // notes
-  const before = {}; if (raiseStart) (op.points || []).forEach((p) => { if (p.frequency) before[p.note] = p.frequency; });
+  const before = {}; if (hasStart) (op.points || []).forEach((p) => { if (p.frequency) before[p.note] = p.frequency; });
   const notes = [];
   for (const p of tpts) {
     const n = p.note; if (midi(n) === null) continue;
